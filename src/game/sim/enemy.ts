@@ -361,7 +361,7 @@ function spawnRow(w: World): void {
 /** ENEMY_Think: spawns one linked run of spawns; returns true once the wave is exhausted. */
 function spawnLinkedGroup(w: World): boolean {
   const e = w.enemies
-  for (;;) {
+  while (true) {
     const old = e.spawns[e.cur] as Spawn
     if (old.level !== EB_NOT_USED) add(w, old)
     if (e.cur === e.spawns.length - 1) {
