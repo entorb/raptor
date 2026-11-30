@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 
 echo "## Node"
 echo "### delete old node_modules and lock"
-rm -rf node_modules
+# rm -rf node_modules
 rm -f pnpm-lock.yaml
 
 echo "### Node packages"
