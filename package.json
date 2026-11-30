@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "dev": "vite --config vite/config.dev.mjs",
     "build": "vite build --config vite/config.prod.mjs",
@@ -13,17 +13,17 @@
     "extract": "node original_game/scripts/extract-glb.mjs"
   },
   "dependencies": {
-    "@sentry/browser": "^11.11.0",
+    "@sentry/browser": "^11.16.0",
     "phaser": "4.2.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
     "ffmpeg-static": "^5.3.0",
-    "knip": "^6.47.0",
-    "playwright-core": "1.65.0",
-    "terser": "^5.51.2",
+    "knip": "^6.48.0",
+    "playwright-core": "1.65.1",
+    "terser": "^5.51.4",
     "typescript": "~7.0.2",
-    "vite": "^8.3.6",
+    "vite": "^8.3.8",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.1"
   },
