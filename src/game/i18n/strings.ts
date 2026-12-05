@@ -325,7 +325,6 @@ export const STRINGS = {
   "game.repEnemies": e("Enemies destroyed", "Feinde zerstört"),
   "game.repBuildings": e("Buildings destroyed", "Gebäude zerstört"),
   "game.repDamage": e("Damage taken", "Schaden erlitten"),
-  "game.repShots": e("Shots fired", "Schüsse abgefeuert"),
   "game.notTop": e("This run is not in the top 10", "Dieser Flug ist nicht in den Top 10"),
   "game.killBonus": e("100% BONUS +{cr}", "100% BONUS +{cr}"),
   "game.newBest": e("NEW BEST!", "NEUER REKORD!"),

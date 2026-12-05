@@ -140,8 +140,8 @@ export class PlayerShip {
   b4 = false
   /** fly-off target x (DOS: the screen center); co-op: own lane per ship */
   exitX = 160
-  /** web: mission report (shield damage taken, projectiles fired, credits (kills, buildings, pickups) / kills / buildings by this ship) */
-  stats = { damage: 0, shots: 0, credits: 0, kills: 0, buildings: 0 }
+  /** web: mission report (shield damage taken, credits (kills, buildings, pickups) / kills / buildings by this ship) */
+  stats = { damage: 0, credits: 0, kills: 0, buildings: 0 }
 
   constructor(
     readonly slot: SpecialSlot,

@@ -272,7 +272,7 @@ describe("co-op (web)", () => {
     expect(w.cur).toBe(b)
   })
 
-  it("credits shots, kills, buildings and damage to the ship that caused them (mission report)", () => {
+  it("credits kills, buildings and damage to the ship that caused them (mission report)", () => {
     const { plr, w } = coop()
     const [a, b] = w.ships as [NonNullable<(typeof w.ships)[0]>, NonNullable<(typeof w.ships)[1]>]
     w.hitShip(a, 6)
@@ -280,9 +280,6 @@ describe("co-op (web)", () => {
     w.god = true
     const start = plr.score
     for (let f = 0; f < 3000; f++) w.step([NO_INPUT, fire])
-    // P1 never fires: its kills are rams only
-    expect(a.stats.shots).toBe(0)
-    expect(b.stats.shots).toBeGreaterThan(0)
     expect(b.stats.kills).toBeGreaterThan(0)
     expect(a.stats.kills + b.stats.kills).toBe(w.enemies.killed)
     expect(a.stats.buildings + b.stats.buildings).toBe(w.tiles.destroyed)
