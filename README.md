@@ -6,7 +6,7 @@ A web remake of the 1994 MS-DOS vertical shooter [Raptor: Call of the Shadows](h
 - Play in web browser or install as (PWA) app
 - Play by keyboard on desktop or by touch on phone
   (for gamepad support use a tool like [AntiMicroX](https://github.com/AntiMicroX/antimicrox))
-- Local Coop: 2 players on one keyboard (desktop)
+- Local Coop: 2 players on one keyboard (desktop) and up to 4 players using Gamepads.
 
 ![raptor-promo](promo/raptor-promo.jpg)
 
@@ -32,7 +32,7 @@ If you like the game, please spread the word, see [promo/](promo/README.md) for 
 - After mission accomplished: shield refilled to 50%
 - Death and abort mission earn 50% of credits
 - Mission accomplished with 100% enemy kills: +10% credits bonus
-- 2-player co-op mode (desktop): shared credits, shop and shield; enemies get 50% more hit points
+- Co-op mode for up to 4 players (desktop): shared credits, shop and shield; enemies get more hit points (2P +50%, 3P +75%, 4P +100%), the shield lasts longer (2P +33% .. 4P +100%)
 - 3rd sector "The Hive", inspired by Ender's Game
 
 ## Development
