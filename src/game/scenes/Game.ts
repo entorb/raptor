@@ -111,6 +111,10 @@ const PLAYER_COLORS = ["#39d0ff", "#ffa040", "#5cff8a", "#ff4fa3"]
 const REPORT_COLS = [[160], [90, 220], [40, 140, 240], [-10, 80, 170, 260]]
 
 /** results panel column header of player `i` of `n` (3+ columns are too narrow for "PLAYER n") */
+/** gold, silver, bronze, steel */
+const MEDAL_COLORS = [0xff_d2_3d, 0xc8_d0_dc, 0xcd_7f_32, 0x6a_72_80]
+/** mission report row: `pct` draws bars (+ medals in co-op), `low` = lower is better */
+type ReportRow = { label: string; vals: string[]; pct?: (number | null)[]; low?: boolean }
 const reportHead = (i: number, n: number) => (n > 2 ? `P${i + 1}` : tr("game.player", { n: i + 1 }))
 
 /** player bank frame (0..6) */
@@ -1483,24 +1487,61 @@ export class Game extends Scene {
    * Mission report rows (label + one value per ship); co-op adds the credits each pilot earned,
    * scaled to the `payout` (half on a death, +bonus on 100% kills; P2 takes the rounding).
    */
-  private reportRows(payout: number): [string, string[]][] {
+  private reportRows(payout: number): ReportRow[] {
     const w = this.world
-    const pct = (n: number, of: number) => (of ? `${Math.floor((n * 100) / of)}%` : "-")
     const ss = w.ships.map((sh) => sh.stats)
-    const rows: [string, string[]][] = [
-      [tr("game.repEnemies"), ss.map((st) => pct(st.kills, w.enemies.seen))],
-      [tr("game.repBuildings"), ss.map((st) => pct(st.buildings, w.tiles.structs))],
-      [tr("game.repDamage"), ss.map((st) => `${Math.round((st.damage * 100) / MAX_SHIELD)}%`)],
-      [tr("game.repShots"), ss.map((st) => `${st.shots}`)],
+    const pctRow = (label: string, pct: (number | null)[], low = false): ReportRow => ({
+      label,
+      vals: pct.map((p) => (p === null ? "-" : `${p}%`)),
+      pct,
+      low,
+    })
+    const share = (n: number, of: number) => (of ? Math.floor((n * 100) / of) : null)
+    const rows: ReportRow[] = [
+      pctRow(
+        tr("game.repEnemies"),
+        ss.map((st) => share(st.kills, w.enemies.seen)),
+      ),
+      pctRow(
+        tr("game.repBuildings"),
+        ss.map((st) => share(st.buildings, w.tiles.structs)),
+      ),
+      pctRow(
+        tr("game.repDamage"),
+        ss.map((st) => Math.round((st.damage * 100) / MAX_SHIELD)),
+        true,
+      ),
     ]
     if (ss.length > 1) {
       // payout split by earned credits; rounding leftovers go to player 1
       const total = ss.reduce((n, st) => n + st.credits, 0)
       const shares = ss.map((st) => (total ? Math.floor((st.credits * payout) / total) : 0))
       shares[0] = payout - shares.slice(1).reduce((a, b) => a + b, 0)
-      rows.unshift([tr("game.repCredits"), shares.map((cr) => `${cr} CR`)])
+      rows.unshift({ label: tr("game.repCredits"), vals: shares.map((cr) => `${cr} CR`) })
     }
     return rows
+  }
+
+  /** Bar under a report percentage (capped at 100%) and, in co-op, the player's medal text. */
+  private reportBar(g: GameObjects.Graphics, x: number, y: number, row: ReportRow, i: number) {
+    const p = row.pct?.[i]
+    if (p === undefined || p === null) return []
+    const fill = row.low ? 0xff_6b_5a : 0x39_d0_ff
+    g.fillStyle(0x39_d0_ff, 0.18).fillRect(x - 35, y + 11, 70, 4)
+    g.fillStyle(fill, 0.9).fillRect(x - 35, y + 11, (70 * Math.min(p, 100)) / 100, 4)
+    if (!row.pct || row.pct.length < 2) return []
+    // medal: 1 + players strictly better (ties share a rank); damage: lower is better
+    const better = row.pct.filter((q) => q !== null && (row.low ? q < p : q > p)).length
+    const mx = x + 40
+    g.fillStyle(MEDAL_COLORS[better] ?? 0x6a_72_80, 1).fillCircle(mx, y, 9)
+    g.lineStyle(1.5, 0xff_ff_ff, 0.5).strokeCircle(mx, y, 9)
+    const t = this.add.text(mx, y, `${better + 1}`, {
+      fontFamily: UI.font,
+      fontSize: "13px",
+      color: "#10131c",
+      fontStyle: "bold",
+    })
+    return [t.setOrigin(0.5)]
   }
 
   /** Completed or failed wave: mission report (per player in co-op) and the level's top 10 (this run in gold), then Continue. */
@@ -1521,12 +1562,13 @@ export class Game extends Scene {
     const rows = this.reportRows(earned)
     const coop = this.world.ships.length > 1
     const cols = REPORT_COLS[this.world.ships.length - 1] ?? [160]
-    const rowH = 21
+    const rowH = 27
     const tableH = (rows.length + (coop ? 1 : 0)) * rowH
     const h = 462 + tableH
     const top0 = -h / 2
     let y = top0 + 128
-    const table: GameObjects.GameObject[] = []
+    const bars = this.add.graphics()
+    const table: GameObjects.GameObject[] = [bars]
     if (coop) {
       for (const [i, x] of cols.entries()) {
         const c = PLAYER_COLORS[i] as string
@@ -1534,10 +1576,13 @@ export class Game extends Scene {
       }
       y += rowH
     }
-    for (const [label, vals] of rows) {
-      table.push(txt(y, label, 18, UI.text, UI.font, -250).setOrigin(0, 0.5))
+    for (const row of rows) {
+      table.push(txt(y, row.label, 18, UI.text, UI.font, -250).setOrigin(0, 0.5))
       for (const [i, x] of cols.entries())
-        table.push(txt(y, vals[i] ?? "", 18, UI.text, UI.mono, x))
+        table.push(
+          txt(y - 2, row.vals[i] ?? "", 18, UI.text, UI.mono, x),
+          ...this.reportBar(bars, x, y, row, i),
+        )
       y += rowH
     }
     y += 16

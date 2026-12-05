@@ -285,7 +285,6 @@ function get(w: World, lib: ShotLib, x: number, y: number): Shot | null {
     cnt: 0,
     owner: w.cur,
   }
-  w.cur.stats.shots++
   w.shots.push(s)
   return s
 }
