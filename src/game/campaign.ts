@@ -2,7 +2,7 @@
 import { ENEMY_LIB, MAPS } from "./data/ep1.ts"
 import { BEGINNER_MAP } from "./data/s1_training.ts"
 import { NEST_WAVES, nestMap } from "./data/s3_nest.ts"
-import type { LevelStats, PilotSave, Sector, TopRun } from "./data/save.ts"
+import { type LevelStats, type PilotSave, SECTORS, type Sector, type TopRun } from "./data/save.ts"
 import type { EnemyLib, WaveMap } from "./data/types.ts"
 import { t } from "./i18n/i18n.ts"
 import { DIFF_TRAIN, DIFF_WRAP, MAX_SHIELD, Obj } from "./sim/consts.ts"
@@ -21,10 +21,17 @@ export function loadout(p: PilotSave): Loadout {
   }
   for (const k of SLOTS.slice(1, p.players ?? 1)) plr[k] = p[k] ?? -1
   const inv = new Inventory(plr)
+  inv.keep = isBaby(p)
   if (p.objs.length) inv.load(p.objs, p.stored)
-  else newPilotObjs(inv)
+  else newPilotObjs(inv, inv.keep)
   return { plr, inv }
 }
+
+/** Web: BabyGunner pilots (diff DIFF_TRAIN) fly training only and never lose weapons. */
+export const isBaby = (p: PilotSave) => p.diff === DIFF_TRAIN
+
+/** Sectors the pilot can launch to. */
+export const pilotSectors = (p: PilotSave): readonly Sector[] => (isBaby(p) ? ["train"] : SECTORS)
 
 export function withLoadout(p: PilotSave, l: Loadout): PilotSave {
   const coop = Object.fromEntries(
@@ -175,8 +182,8 @@ export function afterWave(
   const run = recordRun(p, levelKey(sector, wave), earned, pct)
   const { rank } = run
   // finished the last training wave (first time or replay): the Hangar now defaults to Bravo
-  const pilot: PilotSave =
-    sector === "train" && wave === TRAIN_WAVES - 1 ? { ...run.pilot, sector: "bravo" } : run.pilot
+  const toBravo = sector === "train" && wave === TRAIN_WAVES - 1 && !isBaby(p)
+  const pilot: PilotSave = toBravo ? { ...run.pilot, sector: "bravo" } : run.pilot
   if (isReplay(p, sector, wave)) return { pilot, outcome: "landing", rank }
   if (sector !== "bravo") {
     const done = wave + 1

@@ -27,12 +27,18 @@ export const STRINGS = {
   "sector.nest": e("NEST", "NEST"),
   "sector.nestName": e("BUGGER NEST", "KRABBLER-NEST"),
 
+  "diff.baby": e("BabyGunner", "BabyGunner"),
   "diff.rookie": e("Rookie", "Rekrut"),
   "diff.veteran": e("Veteran", "Veteran"),
   "diff.elite": e("Elite", "Elite"),
+  "diff.training": e("training", "Training"),
   "diff.easy": e("easy", "leicht"),
   "diff.normal": e("normal", "normal"),
   "diff.hard": e("hard", "schwer"),
+  "diff.babyInfo": e(
+    "Training missions only. Starts with the Auto-Track Minigun, which is never lost.",
+    "Nur Trainingsmissionen. Startet mit dem selbstzielenden Minigun, das nie verloren geht.",
+  ),
   "diff.rookieInfo": e(
     "Bosses have half armor and fire less. The shield recharges while not firing.",
     "Bosse haben halbe Panzerung und feuern seltener. Der Schild lädt sich auf, wenn du nicht feuerst.",

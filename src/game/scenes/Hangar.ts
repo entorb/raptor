@@ -9,6 +9,7 @@ import {
   type Loadout,
   levelKey,
   nextWave,
+  pilotSectors,
   playable,
   sectorWaves,
   statusLine,
@@ -72,6 +73,8 @@ export class Hangar extends Scene {
   private focusRow = ROW_LAUNCH
   private launchObjs: (GameObjects.Rectangle | GameObjects.Text)[] = []
   private sectorBoxes: Box[] = []
+  /** sectors this pilot can launch to (`pilotSectors`) */
+  private sectors: readonly Sector[] = SECTORS
   private waveBoxes: Box[] = []
   private launchBox!: Box
   private title!: GameObjects.Text
@@ -363,14 +366,15 @@ export class Hangar extends Scene {
       this.launchObjs.push(bg, label)
       return { bg, label }
     }
-    const step = 356 / SECTORS.length
-    this.sectorBoxes = SECTORS.map((s, i) =>
-      box(640 + (i - (SECTORS.length - 1) / 2) * step, 184, step - 4, 40, 17, () => {
+    this.sectors = pilotSectors(p)
+    const step = 356 / this.sectors.length
+    this.sectorBoxes = this.sectors.map((s, i) =>
+      box(640 + (i - (this.sectors.length - 1) / 2) * step, 184, step - 4, 40, 17, () => {
         this.focusRow = ROW_SECTOR
         this.selectSector(s)
       }),
     )
-    const waves = Math.max(...SECTORS.map((s) => sectorWaves(p, s)))
+    const waves = Math.max(...this.sectors.map((s) => sectorWaves(p, s)))
     for (let w = 0; w < waves; w++)
       this.waveBoxes.push(
         box(0, 232, WAVE_STEP - 4, TOUCH ? 48 : 36, 18, () => {
@@ -424,8 +428,9 @@ export class Hangar extends Scene {
     const p = currentPilot()
     if (!p) return
     if (this.focusRow === ROW_SECTOR) {
-      const i = SECTORS.indexOf(this.selSector)
-      this.selectSector(SECTORS[(i + d + SECTORS.length) % SECTORS.length] ?? this.selSector)
+      const ss = this.sectors
+      const i = ss.indexOf(this.selSector)
+      this.selectSector(ss[(i + d + ss.length) % ss.length] ?? this.selSector)
     } else if (this.focusRow === ROW_WAVE) {
       const n = sectorWaves(p, this.selSector)
       for (let w = this.selWave + d; w >= 0 && w < n; w += d)
@@ -455,7 +460,7 @@ export class Hangar extends Scene {
     if (!p) return
     const s = this.selSector
     const row = this.backFocused ? -1 : this.focusRow
-    SECTORS.forEach((sec, i) => {
+    this.sectors.forEach((sec, i) => {
       const b = this.sectorBoxes[i]
       if (!b) return
       b.label.setText(t(`sector.${sec}`))
