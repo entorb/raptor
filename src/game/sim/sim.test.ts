@@ -268,15 +268,15 @@ describe("co-op (web)", () => {
     expect(w.nearestShip(319, 160)).toBe(a)
     const before = inv.getAmt(Obj.ENERGY)
     w.hitShip(b as NonNullable<typeof b>, 5)
-    expect(inv.getAmt(Obj.ENERGY)).toBe(before - 5)
+    expect(inv.getAmt(Obj.ENERGY)).toBe(before - 3) // 2P: damage * 3/4
     expect(w.cur).toBe(b)
   })
 
   it("credits shots, kills, buildings and damage to the ship that caused them (mission report)", () => {
     const { plr, w } = coop()
     const [a, b] = w.ships as [NonNullable<(typeof w.ships)[0]>, NonNullable<(typeof w.ships)[1]>]
-    w.hitShip(a, 3)
-    expect([a.stats.damage, b.stats.damage]).toEqual([3, 0])
+    w.hitShip(a, 6)
+    expect([a.stats.damage, b.stats.damage]).toEqual([4, 0])
     w.god = true
     const start = plr.score
     for (let f = 0; f < 3000; f++) w.step([NO_INPUT, fire])
@@ -321,7 +321,22 @@ describe("co-op (web)", () => {
       expect(x - (xs[i] ?? 0)).toBeGreaterThanOrEqual(PLAYERWIDTH)
   })
 
-  it("gives enemies 50% more hits per extra player", () => {
+  it("scales co-op shield damage by 3/(n+2), small hits add up", () => {
+    const loss = (players: number, hits: number[]) => {
+      const plr = { score: 0, sweapon: -1 }
+      const inv = new Inventory(plr)
+      newPilotObjs(inv)
+      const w = new World(0, plr, inv, DIFF_NORMAL, MAPS[0], players)
+      const before = w.shield
+      for (const h of hits) w.hitShip(w.ships[0] as NonNullable<(typeof w.ships)[0]>, h)
+      return before - w.shield
+    }
+    expect(loss(1, [16])).toBe(16)
+    expect(loss(4, [16])).toBe(8)
+    expect(loss(4, [1, 1, 1, 1, 1, 1, 1, 1])).toBe(4)
+  })
+
+  it("gives enemies +50/+25/+25% hits per extra player", () => {
     const run = (players: number) => {
       const plr = { score: 0, sweapon: -1 }
       const inv = new Inventory(plr)
@@ -335,7 +350,7 @@ describe("co-op (web)", () => {
     const { hits: hits1, lib: lib1 } = run(1)
     expect(hits1).toBe(lib1)
     expect(lib1).toBeGreaterThan(0)
-    expect(run(2).hits).toBe((lib1 * 3) >> 1)
-    expect(run(4).hits).toBe((lib1 * 5) >> 1)
+    expect(run(2).hits).toBe(Math.trunc((lib1 * 30) / 20))
+    expect(run(4).hits).toBe(Math.trunc((lib1 * 40) / 20))
   })
 })
