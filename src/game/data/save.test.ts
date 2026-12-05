@@ -38,15 +38,20 @@ it("drops malformed stats and top-10 runs", () => {
   expect(loadPilots()[0]?.stats).toEqual({ b0: { n: 3, top: [{ cr: 500, pct: 80 }, { cr: 100 }] } })
 })
 
-it("keeps the 2P co-op flag and player 2's weapon, drops junk", () => {
-  const coop = { ...newPilotSave("Team", 1, true), sweapon2: 3 }
-  store.set(
-    "raptor.pilots.v1",
-    JSON.stringify([coop, { ...newPilotSave("B"), coop: "yes", sweapon2: 3 }]),
-  )
-  const [a, b] = loadPilots()
-  expect([a?.coop, a?.sweapon2]).toEqual([true, 3])
-  expect([b?.coop, b?.sweapon2]).toEqual([undefined, undefined])
+it("keeps the co-op team size and the players' weapons, drops junk", () => {
+  const four = { ...newPilotSave("Team", 1, 4), sweapon2: 3, sweapon3: 4, sweapon4: 5 }
+  const three = { ...newPilotSave("Three", 1, 3), sweapon2: 3, sweapon3: "x", sweapon4: 5 }
+  const legacy = { ...newPilotSave("Old"), coop: true, sweapon2: 3, sweapon3: 4 }
+  const junk = { ...newPilotSave("B"), coop: "yes", players: 9, sweapon2: 3 }
+  store.set("raptor.pilots.v1", JSON.stringify([four, three, legacy, junk]))
+  const got = loadPilots().map((p) => [p.players, p.sweapon2, p.sweapon3, p.sweapon4, p.coop])
+  expect(got).toEqual([
+    [4, 3, 4, 5, undefined],
+    [3, 3, undefined, undefined, undefined],
+    // legacy 2P flag (before 4 players) -> players: 2
+    [2, 3, undefined, undefined, undefined],
+    [undefined, undefined, undefined, undefined, undefined],
+  ])
 })
 
 it("stored weapons default to none and drop junk entries", () => {

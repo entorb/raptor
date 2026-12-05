@@ -1,7 +1,7 @@
 // Builds every procedural texture once (Boot). Keys:
 //   u-<PICNAME>      enemy/unit frames "0".."n-1" (3x original size)
 //   player           frames "0".."6" (DOS playerpic, 3 = level)
-//   player2          same, 2P co-op player 2 (PLAYER2_PAL)
+//   player2..4       same, co-op players 2..4 (PLAYER2_PAL..PLAYER4_PAL)
 //   shot-<PICNAME>   shots (3x original size)
 //   pickup-<type>    bonus icons (48 px, hex badge)
 //   icon-<type>      item icons (96 px, shop)
@@ -28,7 +28,7 @@ import { drawButtonIcon, drawIcon, drawPickup } from "./icons.ts"
 import { drawTrainingStructure, drawTrainingWreck, simDots, simFloor, simGrid } from "./s1_sim.ts"
 import { drawStructure, drawWreck } from "./s2_bravo.ts"
 import { drawHiveStructure, drawHiveWreck, hiveDeep, hiveSpores, hiveVeins } from "./s3_bugs.ts"
-import { drawPlayer, drawUnit, PLAYER2_PAL } from "./ships.ts"
+import { drawPlayer, drawUnit, PLAYER2_PAL, PLAYER3_PAL, PLAYER4_PAL } from "./ships.ts"
 import { drawShop } from "./shop.ts"
 
 export const STRUCT_KINDS = 4
@@ -173,9 +173,10 @@ export function buildTextures(scene: Scene): void {
   addFrames(scene, "player", 32 * SCALE, 32 * SCALE, 7, (ctx, f) =>
     drawPlayer(ctx, 32 * SCALE, 32 * SCALE, 3 - f),
   )
-  addFrames(scene, "player2", 32 * SCALE, 32 * SCALE, 7, (ctx, f) =>
-    drawPlayer(ctx, 32 * SCALE, 32 * SCALE, 3 - f, PLAYER2_PAL),
-  )
+  for (const [i, pal] of [PLAYER2_PAL, PLAYER3_PAL, PLAYER4_PAL].entries())
+    addFrames(scene, `player${i + 2}`, 32 * SCALE, 32 * SCALE, 7, (ctx, f) =>
+      drawPlayer(ctx, 32 * SCALE, 32 * SCALE, 3 - f, pal),
+    )
 
   for (const key of Object.keys(PIC_SIZES)) {
     const [w, h] = PIC_SIZES[key] ?? [8, 8]

@@ -1,23 +1,58 @@
 // Gamepad (web addition): the standard mapping is turned into the keyboard events every scene
 // already handles, so menus and flight need no gamepad code of their own.
-// D-pad / left stick = arrows, A = Enter, B = Esc, X = Space, Start = P, LB = Alt, RB = Shift.
+// 1 player (and menus): every pad plays P1: D-pad / left stick = arrows, A = Enter, B = Esc,
+// X = Space, Start = P, LB = Alt, RB = Shift.
+// Co-op: a pad plays the player whose seat it holds (`PadSeats`). A free pad sends nothing until A
+// takes the lowest free seat; in the briefing / pause menu (`edit`) LB/RB move a pad to the
+// previous / next player (swapping). Seat 2 sends the P2 keys (WASD, A = Tab, LB = Q, RB = E);
+// seats 3, 4 only B, X, Start (`GameInput` reads the rest via `seatButtons`). Seats last for the
+// session (pad indexes are stable while connected; identical pads have no stable id to save).
 
-/** standard-mapping button index -> [key, keyCode] */
-const BUTTONS: Record<number, [string, number]> = {
-  0: ["Enter", 13],
-  1: ["Escape", 27],
-  2: [" ", 32],
-  4: ["Alt", 18],
-  5: ["Shift", 16],
-  9: ["p", 80],
-  12: ["ArrowUp", 38],
-  13: ["ArrowDown", 40],
-  14: ["ArrowLeft", 37],
-  15: ["ArrowRight", 39],
-}
+type Key = [string, number]
+
+/** pads 3, 4: the keys every player shares (pause, auto-fire) */
+const SHARED: Record<number, Key> = { 1: ["Escape", 27], 2: [" ", 32], 9: ["p", 80] }
+
+/** standard-mapping button index -> key, per player seat */
+const PADS: Record<number, Key>[] = [
+  {
+    0: ["Enter", 13],
+    1: ["Escape", 27],
+    2: [" ", 32],
+    4: ["Alt", 18],
+    5: ["Shift", 16],
+    9: ["p", 80],
+    12: ["ArrowUp", 38],
+    13: ["ArrowDown", 40],
+    14: ["ArrowLeft", 37],
+    15: ["ArrowRight", 39],
+  },
+  {
+    0: ["Tab", 9],
+    1: ["Escape", 27],
+    2: [" ", 32],
+    4: ["q", 81],
+    5: ["e", 69],
+    9: ["p", 80],
+    12: ["w", 87],
+    13: ["s", 83],
+    14: ["a", 65],
+    15: ["d", 68],
+  },
+  SHARED,
+  SHARED,
+]
+
 const STICK = 0.5
+const BTN_A = 0
+const BTN_LB = 4
+const BTN_RB = 5
 
-function send(type: "keydown" | "keyup", [key, keyCode]: [string, number]): void {
+type Pad = Pick<Gamepad, "buttons" | "axes" | "index"> & {
+  vibrationActuator?: GamepadHapticActuator | null
+}
+
+function send(type: "keydown" | "keyup", [key, keyCode]: Key): void {
   const e = new KeyboardEvent(type, { key, bubbles: true })
   // Phaser reads the deprecated keyCode, which KeyboardEventInit can't set
   Object.defineProperty(e, "keyCode", { get: () => keyCode })
@@ -25,10 +60,17 @@ function send(type: "keydown" | "keyup", [key, keyCode]: [string, number]): void
   globalThis.dispatchEvent(e)
 }
 
-/** Pressed keys of one gamepad snapshot (buttons and stick). */
-export function padKeys(pad: Pick<Gamepad, "buttons" | "axes">): Set<number> {
+/** Short rumble so a player feels which pad just joined / moved. */
+function rumble(pad: Pad): void {
+  pad.vibrationActuator
+    ?.playEffect?.("dual-rumble", { duration: 120, strongMagnitude: 0.5, weakMagnitude: 0.5 })
+    .catch(() => undefined)
+}
+
+/** Pressed buttons of one gamepad snapshot (buttons and stick as D-pad indexes). */
+export function padButtons(pad: Pick<Gamepad, "buttons" | "axes">): Set<number> {
   const down = new Set<number>()
-  for (const [i, b] of pad.buttons.entries()) if (b.pressed && BUTTONS[i]) down.add(i)
+  for (const [i, b] of pad.buttons.entries()) if (b.pressed) down.add(i)
   const [x = 0, y = 0] = pad.axes
   if (y < -STICK) down.add(12)
   if (y > STICK) down.add(13)
@@ -37,23 +79,147 @@ export function padKeys(pad: Pick<Gamepad, "buttons" | "axes">): Set<number> {
   return down
 }
 
+/** Co-op seats: which pad (browser `Gamepad.index`) plays which player. */
+export class PadSeats {
+  /** pad index per player seat (kept for the session; only the first `players` count) */
+  readonly seats: (number | null)[] = PADS.map(() => null)
+  /** players in the running mission (1 = menus / single player: every pad plays P1) */
+  players = 1
+  /** briefing / pause menu: LB/RB on a seated pad change its player */
+  edit = false
+  /** bumps on every seat change (the scene redraws its seat row) */
+  version = 0
+  /** player whose pad was disconnected (`takeLost`) */
+  private lost: number | null = null
+  private readonly prev = new Map<number, Set<number>>()
+  /** per pad: buttons held at a join / seat change, ignored until released */
+  private readonly muted = new Map<number, Set<number>>()
+
+  /** Seat (0-based player) of a pad, -1 = none. */
+  seatOf(index: number): number {
+    const s = this.seats.indexOf(index)
+    return s < this.players ? s : -1
+  }
+
+  /** Pad disconnected: its seat becomes free (A on any free pad takes it again). */
+  release(index: number): void {
+    const s = this.seatOf(index)
+    if (s >= 0 && this.players > 1) this.lost = s
+    this.unseat(index)
+    this.prev.delete(index)
+    this.muted.delete(index)
+    this.version++
+  }
+
+  /** Player whose pad was lost since the last call (null = none). */
+  takeLost(): number | null {
+    const l = this.lost
+    this.lost = null
+    return l
+  }
+
+  /** Keys held this frame by all pads; new presses join / move seats. */
+  update(pads: readonly (Pad | null)[]): Map<string, Key> {
+    const keys = new Map<string, Key>()
+    for (const pad of pads) if (pad) this.padKeys(pad, keys)
+    return keys
+  }
+
+  /** Add one pad's held keys (muted buttons skipped) to `keys`. */
+  private padKeys(pad: Pad, keys: Map<string, Key>): void {
+    const down = padButtons(pad)
+    const was = this.prev.get(pad.index) ?? new Set()
+    this.prev.set(pad.index, down)
+    const table = this.tableOf(pad, (b) => down.has(b) && !was.has(b), down)
+    const muted = this.muted.get(pad.index) ?? new Set()
+    for (const b of muted) if (!down.has(b)) muted.delete(b)
+    for (const b of down) {
+      const k = table?.[b]
+      if (k && !muted.has(b)) keys.set(k[0], k)
+    }
+  }
+
+  /** Key table of a pad this frame (null = free pad); handles join and seat moves. */
+  private tableOf(pad: Pad, pressed: (b: number) => boolean, down: Set<number>) {
+    if (this.players < 2) return PADS[0]
+    const seat = this.seatOf(pad.index)
+    if (seat < 0) {
+      if (pressed(BTN_A)) this.join(pad, down)
+      return null
+    }
+    if (this.edit && (pressed(BTN_LB) || pressed(BTN_RB)))
+      this.move(pad, seat, pressed(BTN_RB) ? 1 : -1, down)
+    return PADS[this.seatOf(pad.index)]
+  }
+
+  private join(pad: Pad, down: Set<number>): void {
+    const free = this.seats.findIndex((p, i) => i < this.players && p === null)
+    if (free < 0) return
+    this.unseat(pad.index)
+    this.seats[free] = pad.index
+    this.changed(pad, down)
+  }
+
+  /** Swap a pad's seat with the next / previous player's. */
+  private move(pad: Pad, seat: number, d: number, down: Set<number>): void {
+    const to = (seat + d + this.players) % this.players
+    const other = this.seats[to] ?? null
+    this.seats[seat] = other
+    this.seats[to] = pad.index
+    // the displaced pad's held buttons would act for its new player
+    if (other !== null) this.muted.set(other, new Set(this.prev.get(other)))
+    this.changed(pad, down)
+  }
+
+  /** `down` without the buttons muted since a join / seat change. */
+  unmuted(index: number, down: Set<number>): Set<number> {
+    const muted = this.muted.get(index)
+    return muted ? new Set([...down].filter((b) => !muted.has(b))) : down
+  }
+
+  /** Clear every seat of a pad (also seats beyond `players` from a bigger team). */
+  private unseat(index: number): void {
+    this.seats.forEach((p, i) => {
+      if (p === index) this.seats[i] = null
+    })
+  }
+
+  private changed(pad: Pad, down: Set<number>): void {
+    this.muted.set(pad.index, new Set(down))
+    this.version++
+    rumble(pad)
+  }
+}
+
+/** The session's seats (`Game` sets `players` / `edit`, `GameInput` reads seats 3, 4). */
+export const padSeats = new PadSeats()
+
+/** Pressed buttons of player `n`'s pad (0-based; empty if its seat is free). */
+export function seatButtons(n: number): Set<number> {
+  const index = padSeats.seats[n]
+  if (index === null || index === undefined || typeof navigator.getGamepads !== "function")
+    return new Set()
+  const pad = navigator.getGamepads()[index]
+  return pad ? padSeats.unmuted(index, padButtons(pad)) : new Set()
+}
+
 /** Poll the connected gamepads every animation frame (only while one is connected). */
 export function initGamepad(): void {
   if (typeof navigator.getGamepads !== "function") return
-  let held = new Set<number>()
+  let held = new Map<string, Key>()
   let running = false
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: shortcut: existing complex logic, refactor when touched next
   const poll = () => {
-    const now = new Set<number>()
-    for (const pad of navigator.getGamepads()) if (pad) for (const k of padKeys(pad)) now.add(k)
-    for (const k of now) if (!held.has(k)) send("keydown", BUTTONS[k] as [string, number])
-    for (const k of held) if (!now.has(k)) send("keyup", BUTTONS[k] as [string, number])
+    const pads = navigator.getGamepads()
+    const now = padSeats.update(pads)
+    for (const [name, k] of now) if (!held.has(name)) send("keydown", k)
+    for (const [name, k] of held) if (!now.has(name)) send("keyup", k)
     held = now
-    running = navigator.getGamepads().some((p) => p !== null)
+    running = pads.some((p) => p !== null)
     if (running || held.size) requestAnimationFrame(poll)
   }
   globalThis.addEventListener("gamepadconnected", () => {
     if (!running) requestAnimationFrame(poll)
     running = true
   })
+  globalThis.addEventListener("gamepaddisconnected", (e) => padSeats.release(e.gamepad.index))
 }
