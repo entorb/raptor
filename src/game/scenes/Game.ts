@@ -40,7 +40,7 @@ import {
   Obj,
   type ObjType,
 } from "../sim/consts.ts"
-import { enemyBaseDamage, type Ship } from "../sim/enemy.ts"
+import { bossDistance, enemyBaseDamage, type Ship } from "../sim/enemy.ts"
 import { ES_LASER } from "../sim/eshot.ts"
 import { Inventory, OBJ_LIB } from "../sim/objects.ts"
 import { type DemoFrame, type PlayerShip, World } from "../sim/world.ts"
@@ -232,6 +232,8 @@ export class Game extends Scene {
   /** A start key went down in this scene (the Hangar's Enter must not confirm on its keyup). */
   private startArmed = false
   private shownKills = 0
+  /** boss radar: distance at mission start = full bar */
+  private radarStart = 0
   private shieldLit = 0
   private seenRecharges = 0
 
@@ -258,6 +260,7 @@ export class Game extends Scene {
     this.waiting = false
     this.startArmed = false
     this.shownKills = 0
+    this.radarStart = 0
     this.shieldLit = 0
     this.seenRecharges = 0
     this.weaponBar = { sig: "", items: [] }
@@ -672,7 +675,7 @@ export class Game extends Scene {
       [Obj.ENERGY]: tr("game.pickupShield"),
     }
     const label =
-      money[type] ?? tr(type >= Obj.ITEMBUY1 ? "game.pickupCredits" : "game.pickupWeapon")
+      money[type] ?? tr(OBJ_LIB[type]?.moneyflag ? "game.pickupCredits" : "game.pickupWeapon")
     const t = this.add
       .text(x * SCALE, y * SCALE, label, {
         fontFamily: UI.font,
@@ -1074,8 +1077,15 @@ export class Game extends Scene {
     this.updateWeaponBar(sws)
   }
 
-  /** Damage scanner (boss integrity). */
+  /** Damage scanner (boss integrity); before the boss shows up the boss radar (distance). */
   private drawScanner(g: GameObjects.Graphics): void {
+    const dist = bossDistance(this.world)
+    this.radarStart = Math.max(this.radarStart, dist)
+    if (dist > 0 && this.world.inv.isEquip(Obj.RADAR)) {
+      g.fillStyle(0x05_06_0d, 0.7).fillRoundedRect(330, 534, 300, 18, 5)
+      g.fillStyle(0xff_b0_3a, 0.95).fillRoundedRect(333, 537, (294 * dist) / this.radarStart, 12, 4)
+      return
+    }
     if (!this.world.inv.isEquip(Obj.DETECT)) return
     const dmg = enemyBaseDamage(this.world)
     if (dmg <= 0) return

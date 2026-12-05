@@ -41,6 +41,7 @@ const DESC: Partial<Record<ObjType, StringKey>> = {
   [Obj.SUPER_SHIELD]: "desc.superShield",
   [Obj.ENERGY]: "desc.energy",
   [Obj.DETECT]: "desc.detect",
+  [Obj.RADAR]: "desc.radar",
 }
 
 const LIST = { x: 30, y: 150, w: 480 }

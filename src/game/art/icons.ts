@@ -24,6 +24,7 @@ export const ICON_COLOR: Partial<Record<number, string>> = {
   [Obj.SUPER_SHIELD]: "#46e0ff",
   [Obj.ENERGY]: "#2effb4",
   [Obj.DETECT]: "#ffffff",
+  [Obj.RADAR]: "#ffb03a",
 }
 
 /** Missile pointing along `a` (0 = up), tip at (x, y). */
@@ -72,6 +73,31 @@ function ring(ctx: Ctx, x: number, y: number, r: number, color: string, width = 
   ctx.strokeStyle = color
   ctx.lineWidth = width
   ctx.stroke()
+}
+
+/** Boss radar: range arcs fanning up from the ship toward a red boss blip. */
+function radarGlyph(ctx: Ctx): void {
+  for (const [r, a] of [
+    [70, 1],
+    [50, 0.7],
+    [30, 0.45],
+  ] as const) {
+    ctx.beginPath()
+    ctx.arc(50, 86, r, -Math.PI * 0.8, -Math.PI * 0.2)
+    ctx.strokeStyle = `rgba(255,176,58,${a})`
+    ctx.lineWidth = 5
+    ctx.stroke()
+  }
+  line(
+    ctx,
+    [
+      [50, 86],
+      [50, 22],
+    ],
+    "#ffb03a",
+    3,
+  )
+  glow(ctx, 50, 18, 11, "#ff4050")
 }
 
 function beam(ctx: Ctx, x: number, y0: number, y1: number, w: number, color: string): void {
@@ -367,6 +393,9 @@ function drawGlyph(ctx: Ctx, type: number, c: string): boolean {
       ctx.fillStyle = "rgba(70,224,255,0.35)"
       ctx.fill()
       glow(ctx, 70, 34, 10, "#ff4050")
+      return true
+    case Obj.RADAR:
+      radarGlyph(ctx)
       return true
     default:
       return false
