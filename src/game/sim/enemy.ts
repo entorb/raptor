@@ -156,9 +156,9 @@ function remove(w: World, i: number): void {
   if (e.end_waveflag && e.ships.length < 1) w.startendwave = 60
 }
 
-/** web: co-op enemies take 50% more hits per extra ship (2P 1.5x .. 4P 2.5x; 1P unchanged). */
+/** web: co-op enemies take 25% more hits per extra ship (2P 1.25x .. 4P 1.75x; 1P unchanged). */
 function coopHits(w: World, hits: number): number {
-  return (hits * (w.ships.length + 1)) >> 1
+  return (hits * (w.ships.length + 3)) >> 2
 }
 
 function add(w: World, sp: Spawn): void {

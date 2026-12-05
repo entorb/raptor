@@ -321,7 +321,7 @@ describe("co-op (web)", () => {
       expect(x - (xs[i] ?? 0)).toBeGreaterThanOrEqual(PLAYERWIDTH)
   })
 
-  it("gives enemies 50% more hits per extra player", () => {
+  it("gives enemies 25% more hits per extra player", () => {
     const run = (players: number) => {
       const plr = { score: 0, sweapon: -1 }
       const inv = new Inventory(plr)
@@ -335,7 +335,7 @@ describe("co-op (web)", () => {
     const { hits: hits1, lib: lib1 } = run(1)
     expect(hits1).toBe(lib1)
     expect(lib1).toBeGreaterThan(0)
-    expect(run(2).hits).toBe((lib1 * 3) >> 1)
-    expect(run(4).hits).toBe((lib1 * 5) >> 1)
+    expect(run(2).hits).toBe((lib1 * 5) >> 2)
+    expect(run(4).hits).toBe((lib1 * 7) >> 2)
   })
 })
