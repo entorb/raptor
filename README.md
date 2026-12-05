@@ -32,7 +32,7 @@ If you like the game, please spread the word, see [promo/](promo/README.md) for 
 - After mission accomplished: shield refilled to 50%
 - Death and abort mission earn 50% of credits
 - Mission accomplished with 100% enemy kills: +10% credits bonus
-- 2-player co-op mode (desktop): shared credits, shop and shield; enemies get 50% more hit points
+- Co-op mode for up to 4 players (desktop): shared credits, shop and shield; enemies get 25% more hit points per extra player
 - 3rd sector "The Hive", inspired by Ender's Game
 
 ## Development

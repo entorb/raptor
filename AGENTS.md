@@ -67,9 +67,21 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   cache a translated string in a module constant. Headers (RAPTOR, CALL OF THE VOID, HANGAR, SUPPLY SHOP,
   MISSION BRIEFING) and item names (`OBJ_LIB`) stay English. `Game.ts` imports it as `tr` (local `t` vars).
   German words in `strings.ts` go into `cspell-words.txt`.
-- `src/game/input/gamepad.ts` (web addition): polls the standard-mapping gamepad and dispatches
-  synthetic keyboard events on `window` (keyCode patched in, Phaser reads it): D-pad/stick = arrows,
-  A = Enter, B = Esc, X = Space, Start = P, LB = Alt, RB = Shift. No scene has gamepad code.
+- `src/game/input/gamepad.ts` (web addition): polls the standard-mapping gamepads and dispatches
+  synthetic keyboard events on `window` (keyCode patched in, Phaser reads it). 1 player and menus:
+  every pad plays P1 (D-pad/stick = arrows, A = Enter, B = Esc, X = Space, Start = P, LB = Alt,
+  RB = Shift). Co-op: `PadSeats` (`padSeats` singleton, session only: identical pads have no stable
+  id) maps players to `Gamepad.index`; a free pad sends nothing until A takes the lowest free seat
+  (the held A is muted, so joining never presses START); LB/RB move a seated pad to the previous /
+  next player (swap) while `edit` (`Game` sets it while waiting or paused); seat 2 sends the P2 keys
+  (WASD, A = Tab, LB = Q, RB = E), seats 3, 4 only B/X/Start and `GameInput.readPad` reads the rest
+  via `seatButtons`. `gamepaddisconnected` frees the seat and reports it (`takeLost`): `Game.updateSeats`
+  pauses the flight and the pause menu names the player; A on any free pad takes the seat back.
+  `Game.seatRow` (briefing panel + pause menu) shows each player's pad / keyboard / "press A";
+  START is refused while players 3, 4 have no pad (`missingPads`, message in the seat hint line).
+  Browser tests: mock `navigator.getGamepads` (objects with `index`), dispatch a fake
+  `gamepadconnected` to start polling; import app modules via their loaded URL (vite adds `?t=`,
+  a plain `import("/raptor/game/...")` can be a second module instance).
 - `ui/textMenu.ts` shared UI (reuse, don't re-inline): `bindKeys` (arrows/WASD/Enter/Space with a guard), `glowText` (glow title, padding 1.5x blur), `statusText`, `changeVolume`, `backButton(...).focus`,
   `rollCredits` (status line credits roll up: Hangar arrival via `HangarData.earned`, shop trades),
   `stepVolume`; `TextMenu` plays `Audio.ui("move"|"confirm"|"back")` menu sounds.
@@ -97,19 +109,23 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   per `CHARGE_SHIELD` = 48 idle frames (DOS 96), firing pauses the counter (DOS reset it).
   `SPECIAL_KEYS` = number keys for special weapons in shop order (by price, not DOS order; also
   used by the mission briefing and the HUD weapon strip).
-- 2P co-op (web addition, desktop keyboard only): fixed per pilot at creation (`PilotSave.coop`,
-  `name` = team name; new pilot flow `Menu`: players -> difficulty -> name, the players step is
-  skipped on `TOUCH`; coop saves are listed "2P" and not flyable on touch). Shared inventory,
-  credits and shield (both ships explode at 0); each player has an own special weapon
-  (`PlayerState.sweapon` / `sweapon2`, `Inventory` methods take a `SpecialSlot`; a weapon that
+- Co-op, up to 4 players (web addition, desktop: P1/P2 keyboard or gamepads 1/2, P3/P4 gamepads 3/4 only):
+  fixed per pilot at creation (`PilotSave.players` 2..4; legacy saves `coop: true` load as 2,
+  `save.ts normalize`; `name` = team name; new pilot flow `Menu`: players -> difficulty -> name, the players step is
+  skipped on `TOUCH`; co-op saves are listed "<n>P" and not flyable on touch). Shared inventory,
+  credits and shield (all ships explode at 0); each player has an own special weapon
+  (`objects.ts SLOTS`: `sweapon`, `sweapon2..4`, `Inventory` methods take a `SpecialSlot`; a weapon that
   runs out / is lost / sold moves every slot holding it). Sim: `World.ships: PlayerShip[]`
-  (1 or 2, ctor `players`), `World.cur` = ship being processed (fires, gets hit via `hitShip`),
+  (1..4, ctor `players`), `World.cur` = ship being processed (fires, gets hit via `hitShip`),
   own fire cooldown (`PlayerShip.shotLib`), `Shot.owner` / `AnimObj.ship` for followers; enemy
   aim and kamikaze chase target `nearestShip`; hits/pickups test every ship; no ship-vs-ship
-  collision; fly-off in own lanes (`flyLanes`, left ship left of center); enemies get 50% more hits (`enemy.ts coopHits`). With one ship every loop is a single
-  iteration: 1P RNG order stays DOS-exact (`demo.test.ts`). Keys (`GameInput.readTwo`): P1 arrows,
-  Shift/Alt, Enter, 1..0,-; P2 WASD, E/Q, Tab; Space = auto-fire for both; gamepad = P1.
-  P2 art: `player2` texture (`ships.ts PLAYER2_PAL`, amber; `Game.ts P2_TINT`).
+  collision; start and fly-off in own lanes 80 px apart (`world.ts laneDx`; start left to right P2, P1, P3, P4;
+  `flyLanes` keeps the ships' x order); enemies get +25% hits per extra ship (`enemy.ts coopHits`, 4P 1.75x). With one ship every loop is a single
+  iteration: 1P RNG order stays DOS-exact (`demo.test.ts`). Keys (`GameInput.readCoop`): P1 arrows,
+  Shift/Alt, Enter, 1..0,-; P2 WASD, E/Q, Tab; Space = auto-fire for all; gamepad n = player n.
+  Art: `player2..4` textures (`ships.ts PLAYER2_PAL` amber, `PLAYER3_PAL` green, `PLAYER4_PAL` pink;
+  `Game.ts PLAYER_TINTS`/`PLAYER_TEX`/`PLAYER_COLORS`). HUD: one special icon per player; weapon strip
+  marks P1 inner frame, P2 outer frame, P3/P4 bars above (`Game.weaponMark`).
 - Hidden god mode: key G in `Game` (`toggleGod`, dev builds only, `import.meta.env.DEV`): `World.god` (DOS `godmode`: no damage, no
   death) and +10000000 CR per activation; stays on for later missions (`session.ts`
   `godMode()`/`setGodMode()`, not saved). Keep it out of the briefing; it is documented in README.
@@ -150,8 +166,8 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   below. A wave != `nextWave` is a replay: `afterWave(p, result, sector, wave, earned)` keeps
   credits/loadout. `PilotSave.stats[b<w>|t<w>]` = completions + top-10 runs (`TopRun`: credits + enemy kill %, old saves stored plain numbers). A completed
   wave (replay or not) shows a results panel (`Game.showResults`): credits, a mission report
-  (`Game.reportRows`: enemies/buildings destroyed, damage taken, shots fired; 2P: one column per
-  player with a header in the engine glow color + credits earned each, scaled to the payout) from
+  (`Game.reportRows`: enemies/buildings destroyed, damage taken, shots fired; co-op: one column per
+  player (`REPORT_COLS`; 3+ players: short "P<n>" headers) with a header in the engine glow color + credits earned each, scaled to the payout) from
   `PlayerShip.stats` (kills/buildings credited to the last hitter: `Ship.hitBy`, `Tiles.hitBy`,
   `World.hitter` = `shooter` during SHOTS_Think, else `cur`; boss money is split evenly) and the
   level's top 10 with this run in gold; a death shows the same panel (red title, half payout); Continue (tap, Enter/Space keyup) goes to the Hangar main screen. A completed wave refills the shield to at least 50% (`Game.end`); 100% enemy kills pay a +10% credit bonus (`Game.end`, shown on the results panel). Death and abort reload the

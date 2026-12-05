@@ -33,6 +33,7 @@ autofeuer
 basepic
 beenden
 beforeinstallprompt
+beitreten
 bereits
 beschädigt
 bestätigen
@@ -50,6 +51,7 @@ bodenziele
 bord
 bosse
 bossflag
+brauchen
 braucht
 breakbeat
 breite
@@ -145,6 +147,7 @@ freeverb
 frntlas
 fängt
 gamepadconnected
+gamepaddisconnected
 ganim
 gcnt
 gcqx
@@ -160,6 +163,7 @@ genug
 gerät
 geschafft
 gesichert
+getrennt
 gewonnen
 gexplo
 gezündet
@@ -475,6 +479,7 @@ waffe
 waffen
 wasd
 waveflag
+wechseln
 weiter
 welche
 welle
