@@ -1,8 +1,9 @@
 // In-game controls -> sim FrameInput.
 // - Keyboard: arrows/WASD move (DOS keyboard acceleration), Space toggles auto-fire, Shift/Alt next/previous
 //   special weapon, Enter nova bomb, 1..0,- pick a special, P/Esc pause.
-// - 2P co-op (desktop): player 1 = arrows, Shift/Alt, Enter, 1..0,-; player 2 = WASD, E/Q next/previous
-//   special, Tab nova. Space toggles auto-fire for both.
+// - Co-op (desktop): player 1 = arrows, Shift/Alt, Enter, 1..0,-; player 2 = WASD, E/Q next/previous
+//   special, Tab nova; players 3, 4 = their seated gamepads only (`gamepad.ts PadSeats`).
+//   Space toggles auto-fire for all.
 // - Touch: drag anywhere (also the letterbox strips) moves a virtual cursor relative to the ship
 //   so the finger never covers it; on-screen buttons from `buttons`.
 // - Auto-fire (Settings.autoFire, default on) fires continuously; when off, fire = a finger on
@@ -13,6 +14,7 @@ import { loadSettings, saveSettings } from "../data/save.ts"
 import type { ObjType } from "../sim/consts.ts"
 import { WEAPON_ORDER } from "../sim/objects.ts"
 import type { FrameInput } from "../sim/world.ts"
+import { seatButtons } from "./gamepad.ts"
 
 export interface TouchButton {
   id: string
@@ -61,11 +63,11 @@ export class GameInput {
   private readonly scene: Scene
   private shipCenter = { x: 160, y: 176 }
   /** 2P co-op: `read` returns one input per ship */
-  private readonly twoPlayer: boolean
+  private readonly players: number
 
-  constructor(scene: Scene, twoPlayer = false) {
+  constructor(scene: Scene, players = 1) {
     this.scene = scene
-    this.twoPlayer = twoPlayer
+    this.players = players
     const kb = scene.input.keyboard
     if (kb) {
       const names = [
@@ -190,7 +192,7 @@ export class GameInput {
     this.selected = null
     const taps = this.tapButtons
     this.tapButtons = new Set()
-    if (this.twoPlayer) return this.readTwo(sel)
+    if (this.players > 1) return this.readCoop(sel)
     return {
       left: this.isDown("LEFT", "A"),
       right: this.isDown("RIGHT", "D"),
@@ -205,8 +207,8 @@ export class GameInput {
     }
   }
 
-  /** 2P co-op: player 1 on the arrows, player 2 on WASD (keyboard only). */
-  private readTwo(sel: ObjType | null): FrameInput[] {
+  /** Co-op: player 1 on the arrows, player 2 on WASD (or pads 1, 2 via keys), players 3, 4 on pads 3, 4. */
+  private readCoop(sel: ObjType | null): FrameInput[] {
     const p1: FrameInput = {
       left: this.isDown("LEFT"),
       right: this.isDown("RIGHT"),
@@ -231,6 +233,25 @@ export class GameInput {
       mega: this.isDown("TAB"),
       select: null,
     }
-    return [p1, p2]
+    const pads = Array.from({ length: this.players - 2 }, (_, i) =>
+      this.readPad(seatButtons(i + 2)),
+    )
+    return [p1, p2, ...pads]
+  }
+
+  /** Players 3, 4: standard-mapping buttons (stick folded into the D-pad), RB/LB cycle, A nova. */
+  private readPad(b: Set<number>): FrameInput {
+    return {
+      left: b.has(14),
+      right: b.has(15),
+      up: b.has(12),
+      down: b.has(13),
+      pointer: null,
+      fire: this.autoFire,
+      cycle: b.has(5),
+      cyclePrev: b.has(4),
+      mega: b.has(0),
+      select: null,
+    }
   }
 }

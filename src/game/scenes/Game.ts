@@ -27,6 +27,7 @@ import { t as tr } from "../i18n/i18n.ts"
 import type { StringKey } from "../i18n/strings.ts"
 import { fullscreenNeedsInstall, toggleFullscreen } from "../input/fullscreen.ts"
 import { GameInput, SPECIAL_KEYS } from "../input/gameInput.ts"
+import { padSeats } from "../input/gamepad.ts"
 import { Effects } from "../render/effects.ts"
 import { TerrainView } from "../render/terrainView.ts"
 import { currentPilot, godMode, reloadPilot, setGodMode, setPilot } from "../session.ts"
@@ -79,7 +80,7 @@ const SHADOW_LAYERS = [
 /** SHADOWS.C SHADOW_Draw: G3D_DIST / (MAXZ - view z) = 200 / (1280 - 1000), toward (160, 100) */
 const SKY_SHADOW = 200 / 280
 
-/** One player ship's sprites (2P co-op: two). */
+/** One player ship's sprites (co-op: one per player). */
 interface ShipView {
   img: GameObjects.Image
   glow: GameObjects.Image
@@ -87,8 +88,10 @@ interface ShipView {
   prev: { x: number; y: number }
 }
 
-/** 2P co-op: player 2's engine glow / weapon strip frame */
-const P2_TINT = 0xff_a0_40
+/** per player: engine glow / weapon strip frame tint (`ships.ts PLAYER*_PAL` engine) */
+const PLAYER_TINTS = [0x39_d0_ff, 0xff_a0_40, 0x5c_ff_8a, 0xff_4f_a3]
+/** per player: ship texture */
+const PLAYER_TEX = ["player", "player2", "player3", "player4"]
 /** Mission banner / end text name per sector. */
 const SECTOR_TITLE: Record<Sector, StringKey> = {
   train: "game.trainSim",
@@ -102,7 +105,13 @@ const BACKDROPS: Record<Sector, string[]> = {
   nest: ["hive-deep", "hive-spores", "hive-veins"],
 }
 /** report header colors: the players' engine glow */
-const PLAYER_COLORS = ["#39d0ff", "#ffa040"]
+const PLAYER_COLORS = ["#39d0ff", "#ffa040", "#5cff8a", "#ff4fa3"]
+
+/** results panel: value column x per player count (right of the labels at x -250) */
+const REPORT_COLS = [[160], [90, 220], [40, 140, 240], [-10, 80, 170, 260]]
+
+/** results panel column header of player `i` of `n` (3+ columns are too narrow for "PLAYER n") */
+const reportHead = (i: number, n: number) => (n > 2 ? `P${i + 1}` : tr("game.player", { n: i + 1 }))
 
 /** player bank frame (0..6) */
 const playerFrame = (s: PlayerShip) => String(Math.max(0, Math.min(6, s.pic)))
@@ -175,9 +184,8 @@ export class Game extends Scene {
     /** shield bars: dim frame above, lit segments below the fill level (cropped images) */
     bars: { off: GameObjects.Image; on: GameObjects.Image }[]
     score: GameObjects.Text
-    special: GameObjects.Image
-    /** 2P co-op: player 2's special weapon */
-    special2: GameObjects.Image | null
+    /** special weapon per player (co-op: player 1 leftmost) */
+    specials: GameObjects.Image[]
     warn: GameObjects.Text
     banner: GameObjects.Text
     weaponName: GameObjects.Text
@@ -189,8 +197,8 @@ export class Game extends Scene {
     sig: string
     items: { t: ObjType; x: number; objs: GameObjects.GameObject[] }[]
   } = { sig: "", items: [] }
-  private lastWeapon = -1
-  private lastWeapon2 = -1
+  /** special weapon per player, for the switch flash */
+  private lastWeapons: number[] = []
   private novaBtn: GameObjects.Image | null = null
   private touchIcons: GameObjects.Image[] = []
   private stars!: GameObjects.TileSprite[]
@@ -198,6 +206,12 @@ export class Game extends Scene {
   private pauseLayer: GameObjects.Container | null = null
   private pauseItems: { t: GameObjects.Text; fn: () => void; adjust?: (d: number) => void }[] = []
   private pauseCursor = 0
+  /** co-op: one gamepad status per player (briefing / pause menu), redrawn on seat changes */
+  private seatTexts: GameObjects.Text[] = []
+  private seatVersion = -1
+  private seatHint: GameObjects.Text | null = null
+  /** co-op: player whose gamepad was disconnected in flight (pause menu message) */
+  private lostPad: number | null = null
   /** LEFT/RIGHT in the pause menu: step through the special weapons on board */
   private pauseWeaponStep: ((d: number) => void) | null = null
   private ended = false
@@ -222,6 +236,10 @@ export class Game extends Scene {
     this.acc = 0
     this.paused = false
     this.pauseLayer = null
+    this.seatTexts = []
+    this.seatVersion = -1
+    this.seatHint = null
+    this.lostPad = null
     this.ended = false
     this.tracked = new Map()
     this.seenAnims = new Set()
@@ -256,13 +274,15 @@ export class Game extends Scene {
       }
       this.lo = loadout(p)
       diff = sectorDiff(p, this.sector)
-      if (p.coop) players = 2
+      players = p.players ?? 1
     }
     this.startScore = this.lo.plr.score
     // demos fly bravo maps; the sector wave may differ from the DOS map (training beginner wave)
     const { index, map } = waveMap(frames ? "bravo" : this.sector, this.wave)
     this.mapWave = index
     this.world = new World(index, this.lo.plr, this.lo.inv, diff, map, players)
+    padSeats.players = frames ? 1 : players
+    padSeats.takeLost()
     if (frames) this.world.playDemo(frames)
     else this.world.god = godMode()
 
@@ -282,7 +302,7 @@ export class Game extends Scene {
     this.beams = this.add.graphics().setDepth(D.shots).setBlendMode("ADD")
     this.views = this.world.ships.map((s, i) => this.shipView(s, i))
 
-    this.input2 = new GameInput(this, players > 1)
+    this.input2 = new GameInput(this, players)
     this.input2.onButton = (id) => {
       if (id === "pause") this.togglePause()
       else if (id === "auto") this.input2.toggleAutoFire()
@@ -296,6 +316,8 @@ export class Game extends Scene {
     this.game.events.on("blur", this.autoPause, this)
     this.events.once("shutdown", () => {
       this.game.events.off("blur", this.autoPause, this)
+      padSeats.players = 1
+      padSeats.edit = false
       getAudio().stopAll()
       this.terrain.destroy()
     })
@@ -336,8 +358,8 @@ export class Game extends Scene {
       .image(0, 0, "dot")
       .setDepth(D.player - 1)
       .setBlendMode("ADD")
-      .setTint(i ? P2_TINT : 0x39_d0_ff)
-    const img = this.add.image(0, 0, i ? "player2" : "player", "3").setDepth(D.player)
+      .setTint(PLAYER_TINTS[i] ?? 0x39_d0_ff)
+    const img = this.add.image(0, 0, PLAYER_TEX[i] ?? "player", "3").setDepth(D.player)
     const shield = this.add
       .image(0, 0, "dot")
       .setDepth(D.high)
@@ -367,6 +389,7 @@ export class Game extends Scene {
     this.stars[0]?.setTilePosition(0, bg * 0.15)
     this.stars[1]?.setTilePosition(0, bg * 0.3)
     this.stars[2]?.setTilePosition(0, bg * 0.6)
+    this.updateSeats()
     if (this.paused) return
     if (this.waiting) {
       this.render(0)
@@ -402,7 +425,7 @@ export class Game extends Scene {
       this.shakeAmt = Math.max(this.shakeAmt, 10)
     }
     const audio = getAudio()
-    // 2P: listen from between the ships
+    // co-op: listen from between the ships
     const ear = (k: "cx" | "cy") => w.ships.reduce((a, s) => a + s[k], 0) / w.ships.length
     audio.play(w.sfxEvents, ear("cx"), ear("cy"))
     audio.bossLoop(w.bossLoop)
@@ -500,10 +523,10 @@ export class Game extends Scene {
   /** Mark every visible sim object as seen (creating/updating its sprite). */
   private trackWorld(w: World): void {
     for (const s of w.enemies.ships) this.trackShip(w, s)
-    // RAP.C: SHADOW_Add for the player while draw_player (2P: both ships)
+    // RAP.C: SHADOW_Add for the player while draw_player (co-op: every ship)
     if (w.draw_player)
       for (const [i, s] of w.ships.entries())
-        this.trackShadow(`p${i}`, i ? "player2" : "player", playerFrame(s), s.cx, s.cy, true)
+        this.trackShadow(`p${i}`, PLAYER_TEX[i] ?? "player", playerFrame(s), s.cx, s.cy, true)
     this.trackShots(w)
     this.trackBonuses(w)
   }
@@ -678,13 +701,14 @@ export class Game extends Scene {
         .setPadding(15)
     const score = hudNum(57, 0)
     // below the kill counter, right-aligned with it
-    // 2P: player 1's weapon left of player 2's
-    const coop = this.world.ships.length > 1
-    const special = this.add
-      .image(coop ? 814 : 868, 96, "pickup-3")
-      .setDepth(D.hud)
-      .setScale(0.9)
-    const special2 = coop ? this.add.image(868, 96, "pickup-3").setDepth(D.hud).setScale(0.9) : null
+    // co-op: player 1's weapon leftmost, the last player's right-aligned
+    const n = this.world.ships.length
+    const specials = this.world.ships.map((_, i) =>
+      this.add
+        .image(868 - (n - 1 - i) * 54, 96, "pickup-3")
+        .setDepth(D.hud)
+        .setScale(0.9),
+    )
     const warn = this.add
       .text(480, MAP_BOTTOM * SCALE, "", {
         fontFamily: UI.font,
@@ -708,14 +732,13 @@ export class Game extends Scene {
       this.toast(tr("game.autoFire", { state: tr(on ? "on" : "off") }))
     this.input2.onGod = () => this.toggleGod()
     const weaponName = glowText(this, 480, 62, "", 24, 12).setDepth(D.hud).setAlpha(0)
-    this.lastWeapon = this.world.plr.sweapon
-    this.lastWeapon2 = this.world.plr.sweapon2 ?? -1
+    this.lastWeapons = this.weapons()
     const novas = Array.from({ length: 5 }, (_, i) =>
       this.add.image(64 + i * 22, 578, "shot-MEGABM_BLK").setDepth(D.hud),
     )
     // mirrors the credits (57, 21): glyphs end at x 888 = 960 - 72
     const killPct = hudNum(903, 1)
-    this.hud = { g, bars, score, special, special2, warn, banner, weaponName, novas, killPct }
+    this.hud = { g, bars, score, specials, warn, banner, weaponName, novas, killPct }
     if (this.demo < 0) {
       this.input2.buttons = [
         { id: "pause", x: 40, y: 40, r: 44 },
@@ -784,10 +807,9 @@ export class Game extends Scene {
   }
 
   private keyboardLines(fire: string): string[] {
-    const keys =
-      this.world.ships.length > 1
-        ? [tr("ctl.p1"), tr("ctl.p2")]
-        : [tr("ctl.move"), tr("ctl.special"), tr("ctl.nova")]
+    const n = this.world.ships.length
+    const coop = (["ctl.p1", "ctl.p2", "ctl.p3", "ctl.p4"] as const).slice(0, n).map((k) => tr(k))
+    const keys = n > 1 ? coop : [tr("ctl.move"), tr("ctl.special"), tr("ctl.nova")]
     return [...keys, tr("ctl.pause"), tr("ctl.autoFire", { state: fire })]
   }
 
@@ -806,21 +828,29 @@ export class Game extends Scene {
         lineSpacing: 5,
       })
       .setOrigin(0.5)
-    const btn = this.pillButton(text.height / 2 + 34, `▶ ${tr("game.start")}`, () =>
+    // co-op: gamepad seats between the text and the button
+    const extra = this.world.ships.length > 1 ? 60 : 0
+    const btn = this.pillButton(text.height / 2 + 4 + extra / 2, `▶ ${tr("game.start")}`, () =>
       this.startMission(),
     )
-    text.setY(-30)
-    btn.setY(btn.y - 30)
-    const h = text.height + 92
+    text.setY(-30 - extra / 2)
+    const seats = this.seatRow(0, text.y + text.height / 2 + 18)
+    const h = text.height + 92 + extra
     const bg = this.add
       .rectangle(0, 0, text.width + 48, h, 0x05_06_0d, 0.72)
       .setStrokeStyle(1, 0x39_d0_ff, 0.6)
-    return this.add.container(480, Math.min(top + h / 2, 595 - h / 2), [bg, text, btn])
+    return this.add.container(480, Math.min(top + h / 2, 595 - h / 2), [bg, text, ...seats, btn])
   }
 
   /** Briefing confirmed: run the sim, fade the briefing and the wave banner. */
   private startMission(): void {
     if (!this.waiting || this.paused || this.ended) return
+    const missing = this.missingPads()
+    if (missing) {
+      // shown in the seat hint line (a toast would cover the banner); cleared by the next seat change
+      this.seatHint?.setText(tr("game.needPads", { players: missing })).setColor(UI.warn)
+      return
+    }
     this.waiting = false
     this.startArmed = false
     this.acc = 0
@@ -841,6 +871,60 @@ export class Game extends Scene {
         if (this.briefing === help) this.briefing = null
       },
     })
+  }
+
+  /** Co-op: players 3, 4 without a gamepad ("P3, P4"; "" = all set). Players 1, 2 have keys. */
+  private missingPads(): string {
+    const n = this.demo >= 0 ? 0 : this.world.ships.length
+    const seats = padSeats.seats.slice(0, n)
+    return seats.flatMap((p, i) => (i >= 2 && p === null ? [`P${i + 1}`] : [])).join(", ")
+  }
+
+  /** Co-op, every frame: seat editing while waiting / paused, pause on a lost pad, redraw seats. */
+  private updateSeats(): void {
+    if (this.world.ships.length < 2 || this.demo >= 0) return
+    padSeats.edit = this.waiting || this.paused
+    const lost = padSeats.takeLost()
+    // in the briefing the seat row already shows it
+    if (lost !== null && !this.waiting) {
+      this.lostPad = lost
+      if (!this.paused) this.togglePause()
+    }
+    if (padSeats.version !== this.seatVersion) this.refreshSeats()
+  }
+
+  /** Co-op: gamepad status per player (centered on `x`) + the join hint below; [] in 1P. */
+  private seatRow(x: number, y: number): GameObjects.Text[] {
+    const n = this.world.ships.length
+    if (n < 2 || this.demo >= 0) return []
+    const font = { fontFamily: UI.font, fontStyle: "bold" }
+    this.seatTexts = this.world.ships.map((_, i) =>
+      this.add
+        .text(x + (i - (n - 1) / 2) * 150, y, "", {
+          ...font,
+          fontSize: "17px",
+          color: PLAYER_COLORS[i],
+        })
+        .setOrigin(0.5),
+    )
+    const hint = this.add
+      .text(x, y + 26, "", { fontFamily: UI.font, fontSize: "15px" })
+      .setOrigin(0.5)
+    this.seatHint = hint
+    this.refreshSeats()
+    return [...this.seatTexts, hint]
+  }
+
+  private refreshSeats(): void {
+    this.seatVersion = padSeats.version
+    if (this.seatHint?.active) this.seatHint.setText(tr("game.seatHint")).setColor(UI.dim)
+    for (const [i, t] of this.seatTexts.entries()) {
+      if (!t.active) continue
+      const pad = padSeats.seats[i] !== null
+      // players 1, 2 fall back to their keys, players 3, 4 need a pad
+      const free = i < 2 ? "game.seatKeys" : "game.seatJoin"
+      t.setText(tr(pad ? "game.seatPad" : free, { n: i + 1 })).setAlpha(pad || i < 2 ? 1 : 0.55)
+    }
   }
 
   /**
@@ -865,7 +949,7 @@ export class Game extends Scene {
         fontStyle: "bold",
       })
       .setOrigin(0.5)
-      .setDepth(D.overlay)
+      .setDepth(D.overlay + 20)
     this.tweens.add({
       targets: t,
       alpha: 0,
@@ -925,15 +1009,19 @@ export class Game extends Scene {
     if (touch) this.drawTouchButtons(g)
   }
 
+  /** Special weapon per player (-1 = none). */
+  private weapons(): number[] {
+    return this.world.ships.map((s) => this.world.plr[s.slot] ?? -1)
+  }
+
   private updateSpecialIcons(): void {
-    const plr = this.world.plr
-    const sw = plr.sweapon
-    this.hud.special.setVisible(sw >= 0)
-    if (sw >= 0) this.hud.special.setTexture(`pickup-${sw}`)
-    const sw2 = plr.sweapon2 ?? -1
-    this.hud.special2?.setVisible(sw2 >= 0)
-    if (sw2 >= 0) this.hud.special2?.setTexture(`pickup-${sw2}`)
-    this.updateWeaponBar(sw, sw2)
+    const sws = this.weapons()
+    for (const [i, img] of this.hud.specials.entries()) {
+      const sw = sws[i] ?? -1
+      img.setVisible(sw >= 0)
+      if (sw >= 0) img.setTexture(`pickup-${sw}`)
+    }
+    this.updateWeaponBar(sws)
   }
 
   /** Damage scanner (boss integrity). */
@@ -964,33 +1052,36 @@ export class Game extends Scene {
 
   /**
    * Rebuild the weapon strip when the weapons on board change; flash the name on a switch.
-   * 2P: player 2's pick (`sw2`) gets an outer frame in its ship tint.
+   * Co-op: player 2's pick gets an outer frame, players 3, 4 a bar above it, in their ship tint.
    */
-  private updateWeaponBar(sw: number, sw2: number): void {
+  private updateWeaponBar(sws: number[]): void {
     const list = this.specials()
     const sig = list.map(([, , t]) => t).join()
     const bar = this.weaponBar
     if (sig !== bar.sig) this.rebuildWeaponBar(list, sig)
     const g = this.hud.g
     for (const it of bar.items) {
-      const on = it.t === sw
-      const on2 = it.t === sw2
-      for (const o of it.objs) (o as GameObjects.Image).setAlpha(on || on2 ? 1 : 0.5)
-      if (on) g.lineStyle(2, 0x39_d0_ff, 0.9).strokeRoundedRect(it.x - 24, 551, 48, 46, 8)
-      if (on2) g.lineStyle(2, P2_TINT, 0.9).strokeRoundedRect(it.x - 27, 548, 54, 52, 10)
+      const on = sws.map((sw) => sw === it.t)
+      for (const o of it.objs) (o as GameObjects.Image).setAlpha(on.includes(true) ? 1 : 0.5)
+      for (const [i, sel] of on.entries()) if (sel) this.weaponMark(g, it.x, i)
     }
-    this.flashSwitches(sw, sw2)
+    this.flashSwitches(sws)
   }
 
-  private flashSwitches(sw: number, sw2: number): void {
-    const coop = this.world.ships.length > 1
-    if (sw !== this.lastWeapon) {
-      this.lastWeapon = sw
-      this.flashWeapon(sw, coop ? "P1 " : "")
-    }
-    if (coop && sw2 !== this.lastWeapon2) {
-      this.lastWeapon2 = sw2
-      this.flashWeapon(sw2, "P2 ")
+  /** Player `i`'s pick on the weapon strip: frame (P1 inner, P2 outer), bar above (P3, P4). */
+  private weaponMark(g: GameObjects.Graphics, x: number, i: number): void {
+    const tint = PLAYER_TINTS[i] ?? 0x39_d0_ff
+    if (i === 0) g.lineStyle(2, tint, 0.9).strokeRoundedRect(x - 24, 551, 48, 46, 8)
+    else if (i === 1) g.lineStyle(2, tint, 0.9).strokeRoundedRect(x - 27, 548, 54, 52, 10)
+    else g.fillStyle(tint, 0.9).fillRoundedRect(x - 25, 547 - (i - 1) * 5, 50, 3, 1.5)
+  }
+
+  private flashSwitches(sws: number[]): void {
+    const coop = sws.length > 1
+    for (const [i, sw] of sws.entries()) {
+      if (sw === this.lastWeapons[i]) continue
+      this.lastWeapons[i] = sw
+      this.flashWeapon(sw, coop ? `P${i + 1} ` : "")
     }
   }
 
@@ -1120,6 +1211,9 @@ export class Game extends Scene {
     this.pauseCursor = 0
     this.pauseHighlight()
     const extras = this.pauseWeapons(160 + items.length * 46)
+    const seats = this.seatRow(480, 512)
+    const lost = this.lostPad === null ? [] : [this.lostMessage(this.lostPad)]
+    this.lostPad = null
     const hint = this.add
       .text(480, 575, this.isTouch() ? "" : tr("game.pauseHint"), {
         fontFamily: UI.font,
@@ -1128,9 +1222,21 @@ export class Game extends Scene {
       })
       .setOrigin(0.5)
     this.pauseLayer = this.add
-      .container(0, 0, [bg, title, ...items, ...extras, hint])
+      .container(0, 0, [bg, title, ...items, ...extras, ...seats, ...lost, hint])
       .setDepth(D.overlay + 10)
     this.pauseLayer.setScrollFactor(0)
+  }
+
+  /** Pause menu: which player's gamepad was disconnected (the seat row shows when it is back). */
+  private lostMessage(player: number): GameObjects.Text {
+    return this.add
+      .text(480, 60, tr("game.padLost", { n: player + 1 }), {
+        fontFamily: UI.font,
+        fontSize: "20px",
+        color: UI.warn,
+        fontStyle: "bold",
+      })
+      .setOrigin(0.5)
   }
 
   /** Pause menu volume row: tap cycles, LEFT/RIGHT step (like the start screen options). */
@@ -1327,7 +1433,7 @@ export class Game extends Scene {
   }
 
   /**
-   * Mission report rows (label + one value per ship); 2P adds the credits each pilot earned,
+   * Mission report rows (label + one value per ship); co-op adds the credits each pilot earned,
    * scaled to the `payout` (half on a death, +bonus on 100% kills; P2 takes the rounding).
    */
   private reportRows(payout: number): [string, string[]][] {
@@ -1341,14 +1447,16 @@ export class Game extends Scene {
       [tr("game.repShots"), ss.map((st) => `${st.shots}`)],
     ]
     if (ss.length > 1) {
+      // payout split by earned credits; rounding leftovers go to player 1
       const total = ss.reduce((n, st) => n + st.credits, 0)
-      const p1 = total ? Math.floor(((ss[0]?.credits ?? 0) * payout) / total) : 0
-      rows.unshift([tr("game.repCredits"), [`${p1} CR`, `${payout - p1} CR`]])
+      const shares = ss.map((st) => (total ? Math.floor((st.credits * payout) / total) : 0))
+      shares[0] = payout - shares.slice(1).reduce((a, b) => a + b, 0)
+      rows.unshift([tr("game.repCredits"), shares.map((cr) => `${cr} CR`)])
     }
     return rows
   }
 
-  /** Completed or failed wave: mission report (per player in 2P) and the level's top 10 (this run in gold), then Continue. */
+  /** Completed or failed wave: mission report (per player in co-op) and the level's top 10 (this run in gold), then Continue. */
   private showResults(
     title: string,
     { pilot, rank, outcome }: ReturnType<typeof afterWave>,
@@ -1362,10 +1470,10 @@ export class Game extends Scene {
       this.add.text(x, ty, s, { fontFamily: font, fontSize: `${size}px`, color }).setOrigin(0.5)
     const rankStr = rankSuffix(rank, top.length)
     const bonusStr = bonus ? `  ·  ${tr("game.killBonus", { cr: bonus })}` : ""
-    // report table: label column + one value column per ship (2P: colored player header row)
+    // report table: label column + one value column per ship (co-op: colored player header row)
     const rows = this.reportRows(earned)
     const coop = this.world.ships.length > 1
-    const cols = coop ? [90, 220] : [160]
+    const cols = REPORT_COLS[this.world.ships.length - 1] ?? [160]
     const rowH = 21
     const tableH = (rows.length + (coop ? 1 : 0)) * rowH
     const h = 462 + tableH
@@ -1375,7 +1483,7 @@ export class Game extends Scene {
     if (coop) {
       for (const [i, x] of cols.entries()) {
         const c = PLAYER_COLORS[i] as string
-        table.push(txt(y, tr("game.player", { n: i + 1 }), 18, c, UI.font, x).setFontStyle("bold"))
+        table.push(txt(y, reportHead(i, cols.length), 18, c, UI.font, x).setFontStyle("bold"))
       }
       y += rowH
     }

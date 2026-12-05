@@ -74,13 +74,15 @@ export const STRINGS = {
   "menu.teamName": e("Team name", "Teamname"),
   "menu.onePlayer": e("1 Player", "1 Spieler"),
   "menu.twoPlayers": e("2 Players", "2 Spieler"),
+  "menu.threePlayers": e("3 Players", "3 Spieler"),
+  "menu.fourPlayers": e("4 Players", "4 Spieler"),
   "menu.playersInfo": e(
-    "2 players share credits, shop and shield.",
-    "2 Spieler teilen Credits, Shop und Schild.",
+    "Teams share credits, shop and shield. Players 3 and 4 need gamepads.",
+    "Teams teilen Credits, Shop und Schild. Spieler 3 und 4 brauchen Gamepads.",
   ),
   "menu.needsKeyboard": e(
-    "2-player team: needs a keyboard",
-    "2-Spieler-Team: braucht eine Tastatur",
+    "Team: needs a keyboard or gamepads",
+    "Team: braucht Tastatur oder Gamepads",
   ),
   "menu.enterName": e("Enter a name", "Namen eingeben"),
   "menu.nameTaken": e("Name already taken", "Name bereits vergeben"),
@@ -238,6 +240,14 @@ export const STRINGS = {
     "PLAYER 2     WASD · E/Q weapon · Tab nova",
     "SPIELER 2    WASD · E/Q Waffe · Tab Nova",
   ),
+  "ctl.p3": e(
+    "PLAYER 3     Gamepad · LB/RB weapon · A nova",
+    "SPIELER 3    Gamepad · LB/RB Waffe · A Nova",
+  ),
+  "ctl.p4": e(
+    "PLAYER 4     Gamepad · LB/RB weapon · A nova",
+    "SPIELER 4    Gamepad · LB/RB Waffe · A Nova",
+  ),
   "ctl.specialsKeysP1": e("SELECT SPECIAL WEAPON (PLAYER 1)", "SONDERWAFFE WÄHLEN (SPIELER 1)"),
   "ctl.specialsTouch": e("SPECIAL WEAPONS ON BOARD", "SONDERWAFFEN AN BORD"),
   "ctl.specialsKeys": e("SELECT SPECIAL WEAPON", "SONDERWAFFE WÄHLEN"),
@@ -257,6 +267,18 @@ export const STRINGS = {
   "game.weaponLost": e("WEAPON LOST\nSHIELD LOW", "WAFFE VERLOREN\nSCHILD NIEDRIG"),
   "game.shieldLow": e("SHIELD LOW", "SCHILD NIEDRIG"),
   "game.paused": e("PAUSED", "PAUSE"),
+  "game.seatPad": e("P{n}: gamepad", "P{n}: Gamepad"),
+  "game.seatKeys": e("P{n}: keyboard", "P{n}: Tastatur"),
+  "game.seatJoin": e("P{n}: press A", "P{n}: A drücken"),
+  "game.seatHint": e(
+    "Gamepad: A = join · LB/RB = change player",
+    "Gamepad: A = beitreten · LB/RB = Spieler wechseln",
+  ),
+  "game.needPads": e("{players}: press A on your gamepad", "{players}: A am Gamepad drücken"),
+  "game.padLost": e(
+    "P{n}: gamepad lost · press A on a gamepad",
+    "P{n}: Gamepad getrennt · A am Gamepad drücken",
+  ),
   "game.resume": e("Resume", "Weiter"),
   "game.fullscreenLabel": e("Fullscreen: {state}", "Vollbild: {state}"),
   "game.fullscreenInstall": e(

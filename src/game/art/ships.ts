@@ -36,7 +36,7 @@ export const PLAYER_PAL: Palette = {
   glass: "#7fe7ff",
 }
 
-/** web: 2P co-op player 2, amber hull (glow tint `Game.ts P2_TINT`) */
+/** web: co-op player 2, amber hull (glow tint `Game.ts PLAYER_TINTS`) */
 export const PLAYER2_PAL: Palette = {
   dark: "#33200f",
   mid: "#b8783f",
@@ -44,6 +44,26 @@ export const PLAYER2_PAL: Palette = {
   accent: "#ffa040",
   engine: "#ffa040",
   glass: "#ffd27f",
+}
+
+/** web: co-op player 3, green hull */
+export const PLAYER3_PAL: Palette = {
+  dark: "#0f3318",
+  mid: "#3fb862",
+  light: "#e8ffee",
+  accent: "#5cff8a",
+  engine: "#5cff8a",
+  glass: "#a8ffc2",
+}
+
+/** web: co-op player 4, pink hull (warmer than the violet elite enemies) */
+export const PLAYER4_PAL: Palette = {
+  dark: "#330f24",
+  mid: "#b83f84",
+  light: "#ffe8f5",
+  accent: "#ff4fa3",
+  engine: "#ff4fa3",
+  glass: "#ffa8d4",
 }
 
 export type Draw = (ctx: Ctx, w: number, h: number, t: number, r: () => number, p: Palette) => void

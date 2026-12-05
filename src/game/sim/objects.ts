@@ -170,9 +170,13 @@ export interface InvObj {
 export const Buy = { GOTIT: 0, NOMONEY: 1, SHIPFULL: 2, ERROR: 3 } as const
 export type Buy = (typeof Buy)[keyof typeof Buy]
 
-/** Which player field holds a ship's special weapon (web: `sweapon2` = 2P co-op player 2). */
-export type SpecialSlot = "sweapon" | "sweapon2"
-const SLOTS: SpecialSlot[] = ["sweapon", "sweapon2"]
+/** Which player field holds a ship's special weapon (web: `sweapon<n>` = co-op player n). */
+export type SpecialSlot = "sweapon" | "sweapon2" | "sweapon3" | "sweapon4"
+/** slot per player (index = player - 1); its length is the co-op maximum */
+export const SLOTS: readonly SpecialSlot[] = ["sweapon", "sweapon2", "sweapon3", "sweapon4"]
+
+/** Score + special weapon per player (web: co-op players 2..4 only once set). */
+export type PlayerState = { score: number; sweapon: number } & Partial<Record<SpecialSlot, number>>
 
 export const MAX_OBJS = 20
 /** Phase shields on board (web: separate objects, max 5) */
@@ -191,7 +195,7 @@ export class Inventory {
   onAdd: () => void = () => undefined
 
   constructor(
-    public plr: { score: number; sweapon: number; sweapon2?: number },
+    public plr: PlayerState,
     public reg = true,
   ) {}
 
@@ -306,7 +310,7 @@ export class Inventory {
     return true
   }
 
-  /** Slots in use: `sweapon2` only once 2P co-op set it. */
+  /** Slots in use: co-op slots only once set. */
   private slots(): SpecialSlot[] {
     return SLOTS.filter((k) => this.plr[k] !== undefined)
   }

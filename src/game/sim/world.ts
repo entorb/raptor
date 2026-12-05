@@ -35,7 +35,7 @@ import {
   type Ship,
 } from "./enemy.ts"
 import { type EShot, eshotThink } from "./eshot.ts"
-import type { Inventory, SpecialSlot } from "./objects.ts"
+import { type Inventory, type PlayerState, SLOTS, type SpecialSlot } from "./objects.ts"
 import { Rng } from "./rng.ts"
 import {
   makeShotLibs,
@@ -120,12 +120,7 @@ const RANDOM_PITCH = new Set<Fx>([
   "MONKEY",
 ])
 
-export interface PlayerState {
-  score: number
-  sweapon: number
-  /** web: player 2's special weapon (2P co-op) */
-  sweapon2?: number
-}
+export type { PlayerState } from "./objects.ts"
 
 /** web: one player ship (DOS globals playerx, playery, playerpic, ...); 2P co-op flies two. */
 export class PlayerShip {
@@ -143,7 +138,7 @@ export class PlayerShip {
   b2 = false
   b3 = false
   b4 = false
-  /** fly-off target x (DOS: the screen center); 2P: own lane per ship */
+  /** fly-off target x (DOS: the screen center); co-op: own lane per ship */
   exitX = 160
   /** web: mission report (shield damage taken, projectiles fired, credits (kills, buildings, pickups) / kills / buildings by this ship) */
   stats = { damage: 0, shots: 0, credits: 0, kills: 0, buildings: 0 }
@@ -165,8 +160,13 @@ export class PlayerShip {
   }
 }
 
-/** web: 2P start offset from the DOS start position */
-const COOP_START_DX = 40
+/** web: co-op lane spacing (2P: 40 left / right of the DOS start position) */
+const COOP_LANE_DX = 80
+/** web: co-op left-to-right lane per player: P2 (WASD, left hand) left of P1 (arrows), then P3, P4 */
+const COOP_RANK = [1, 0, 2, 3]
+
+/** web: co-op lane offset from the center for the `rank`-th of `n` ships from the left. */
+const laneDx = (rank: number, n: number) => (rank - (n - 1) / 2) * COOP_LANE_DX
 
 /** difficulty -> ENEMY bit mask (LOADSAVE.C RAP_SetPlayerDiff) */
 export function diffMask(diff: number): number {
@@ -239,20 +239,17 @@ export class World {
     map: WaveMap | undefined = MAPS[wave],
     players = 1,
   ) {
-    this.ships =
-      players > 1
-        ? [
-            // player 2 (WASD, left hand) starts left, player 1 (arrows) right
-            new PlayerShip("sweapon", PLAYERINITX + COOP_START_DX),
-            new PlayerShip("sweapon2", PLAYERINITX - COOP_START_DX),
-          ]
-        : [new PlayerShip("sweapon")]
+    const n = Math.min(players, SLOTS.length)
+    this.ships = SLOTS.slice(0, n).map(
+      (slot, i) => new PlayerShip(slot, PLAYERINITX + laneDx(n > 1 ? (COOP_RANK[i] ?? i) : 0, n)),
+    )
     this.cur = this.ships[0] as PlayerShip
     this.plr = player
     this.inv = inv
     this.curplr_diff = diff
     inv.plr = player
-    if (players > 1 && (player.sweapon2 ?? EMPTY) === EMPTY) inv.getNext(1, "sweapon2")
+    for (const s of this.ships.slice(1))
+      if ((player[s.slot] ?? EMPTY) === EMPTY) inv.getNext(1, s.slot)
     inv.onAdd = () => {
       this.g_oldshield = EMPTY
     }
@@ -643,12 +640,12 @@ export class World {
     }
   }
 
-  /** web: 2P ships fly off in separate lanes, the left one left of center (they never cross). */
+  /** web: co-op ships fly off in separate lanes, in their left-to-right order (they never cross). */
   private flyLanes(): void {
-    const [left, right] = [...this.ships].sort((a, b) => a.x - b.x)
-    if (!(left && right)) return
-    left.exitX = 160 - COOP_START_DX
-    right.exitX = 160 + COOP_START_DX
+    const n = this.ships.length
+    if (n < 2) return
+    for (const [rank, s] of [...this.ships].sort((a, b) => a.x - b.x).entries())
+      s.exitX = 160 + laneDx(rank, n)
   }
 
   /** RAP_DisplayStats: blinking warning, weapon loss on shield hits. */

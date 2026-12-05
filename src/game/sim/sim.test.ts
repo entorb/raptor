@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest"
 import { ENEMY_LIB, MAPS, TILE_CELLS } from "../data/ep1.ts"
 import { BEGINNER_MAP } from "../data/s1_training.ts"
-import { DIFF_NORMAL, DIFF_TRAIN, END_FLYOFF, MAP_SIZE, Obj, PLAYERWIDTH } from "./consts.ts"
+import {
+  DIFF_NORMAL,
+  DIFF_TRAIN,
+  END_FLYOFF,
+  MAP_SIZE,
+  Obj,
+  PLAYERINITX,
+  PLAYERWIDTH,
+} from "./consts.ts"
 import type { Ship } from "./enemy.ts"
 import { initMobj, moveEobj, moveSobj, newMove } from "./move.ts"
 import { Buy, Inventory, MAX_OBJS, newPilotObjs } from "./objects.ts"
@@ -205,14 +213,14 @@ describe("shield recharge (web: firing pauses, not resets)", () => {
   })
 })
 
-describe("2P co-op (web)", () => {
-  const coop = () => {
+describe("co-op (web)", () => {
+  const coop = (players = 2) => {
     const plr: PlayerState = { score: 0, sweapon: -1 }
     const inv = new Inventory(plr)
     newPilotObjs(inv)
     plr.score = 99_999_999
     for (const t of [Obj.AIR_MISSLE, Obj.DUMB_MISSLE]) inv.buy(t)
-    const w = new World(0, plr, inv, DIFF_NORMAL, MAPS[0], 2)
+    const w = new World(0, plr, inv, DIFF_NORMAL, MAPS[0], players)
     return { plr, inv, w }
   }
   const [p1, p2] = [0, 1]
@@ -224,6 +232,24 @@ describe("2P co-op (web)", () => {
     w.step([fire, fire])
     const owners = new Set(w.shots.map((s) => w.ships.indexOf(s.owner)))
     expect([...owners].sort((a, b) => a - b)).toEqual([p1, p2])
+  })
+
+  it("starts 4 ships in lanes, left to right P2, P1, P3, P4 (1P at the DOS start, 2P keeps ±40)", () => {
+    const xs = (n: number) => coop(n).w.ships.map((s) => s.x - PLAYERINITX)
+    expect(xs(1)).toEqual([0])
+    expect(xs(2)).toEqual([40, -40])
+    expect(xs(4)).toEqual([-40, -120, 40, 120])
+  })
+
+  it("gives players 3, 4 their own special slots; a sold weapon moves every slot", () => {
+    const { plr, inv, w } = coop(4)
+    expect([plr.sweapon, plr.sweapon2, plr.sweapon3, plr.sweapon4]).toEqual(
+      Array(4).fill(Obj.AIR_MISSLE),
+    )
+    w.step([NO_INPUT, NO_INPUT, NO_INPUT, { ...NO_INPUT, cycle: true }])
+    expect(plr.sweapon4).toBe(Obj.DUMB_MISSLE)
+    inv.sell(Obj.DUMB_MISSLE)
+    expect(plr.sweapon4).toBe(Obj.AIR_MISSLE)
   })
 
   it("picks specials per player; a used-up weapon moves both slots", () => {
@@ -284,20 +310,18 @@ describe("2P co-op (web)", () => {
     expect(b.stats.credits - (before[1] ?? 0)).toBe(boss.lib.money - half)
   })
 
-  it("flies off in separate lanes after the wave", () => {
-    const { w } = coop()
+  it.each([2, 4])("flies off in separate lanes after the wave (%i players)", (n) => {
+    const { w } = coop(n)
     w.god = true
     for (const s of w.ships) s.x = 150
     w.startendwave = END_FLYOFF + 1
-    let gap = 0
-    for (let f = 0; f < 20; f++) {
-      w.step([NO_INPUT, NO_INPUT])
-      gap = Math.abs((w.ships[0]?.x ?? 0) - (w.ships[1]?.x ?? 0))
-    }
-    expect(gap).toBeGreaterThanOrEqual(PLAYERWIDTH)
+    for (let f = 0; f < 30; f++) w.step(Array(n).fill(NO_INPUT))
+    const xs = w.ships.map((s) => s.x).sort((a, b) => a - b)
+    for (const [i, x] of xs.slice(1).entries())
+      expect(x - (xs[i] ?? 0)).toBeGreaterThanOrEqual(PLAYERWIDTH)
   })
 
-  it("gives enemies 50% more hits", () => {
+  it("gives enemies 50% more hits per extra player", () => {
     const run = (players: number) => {
       const plr = { score: 0, sweapon: -1 }
       const inv = new Inventory(plr)
@@ -312,5 +336,6 @@ describe("2P co-op (web)", () => {
     expect(hits1).toBe(lib1)
     expect(lib1).toBeGreaterThan(0)
     expect(run(2).hits).toBe((lib1 * 3) >> 1)
+    expect(run(4).hits).toBe((lib1 * 5) >> 1)
   })
 })

@@ -86,8 +86,8 @@ export class Menu extends Scene {
   /** pilot picked in the "pilots" list, name typed in "name" mode */
   private picked: PilotSave | null = null
   private newName = ""
-  /** new pilot: picked in "players" (2P co-op team) and "new" (difficulty), before the name */
-  private newCoop = false
+  /** new pilot: picked in "players" (co-op team size) and "new" (difficulty), before the name */
+  private newPlayers = 1
   private newDiff = DIFF_NORMAL
   /** newer service worker waiting for the player's OK (asked on every visit to the start screen) */
   private waitingSw: ServiceWorker | null = null
@@ -267,7 +267,7 @@ export class Menu extends Scene {
     // most recently played first (savePilot keeps the list in that order)
     const items: MenuItem[] = loadPilots().map((p) => ({
       label: pilotTitle(p),
-      ...(p.coop ? { detail: "2P", dim: TOUCH } : {}),
+      ...((p.players ?? 1) > 1 ? { detail: `${p.players}P`, dim: TOUCH } : {}),
       action: () => {
         this.picked = p
         this.show("pilot")
@@ -283,8 +283,8 @@ export class Menu extends Scene {
   private pilotItems(p: PilotSave, mode: "pilot" | "delete"): MenuItem[] {
     const items: MenuItem[] = []
     if (mode === "pilot") {
-      // 2P co-op teams fly on one keyboard: not on touch devices
-      const blocked = p.coop === true && TOUCH
+      // co-op teams fly on a keyboard / gamepads: not on touch devices
+      const blocked = (p.players ?? 1) > 1 && TOUCH
       this.info.setText(blocked ? t("menu.needsKeyboard") : `${pilotTitle(p)}: ${p.score} CR`)
       items.push(
         {
@@ -331,26 +331,31 @@ export class Menu extends Scene {
   }
 
   /**
-   * New pilot, step 1: one or two players (desktop only; touch starts at the difficulty).
+   * New pilot, step 1: 1-4 players (desktop only; touch starts at the difficulty).
    * `fresh` clears the name typed by an earlier attempt.
    */
   private newPilotStart(fresh = false): void {
     if (fresh) this.newName = ""
     if (TOUCH) {
-      this.newCoop = false
+      this.newPlayers = 1
       this.show("new")
     } else this.show("players")
   }
 
   private playersItems(): MenuItem[] {
     this.info.setText(t("menu.playersInfo"))
-    const pick = (coop: boolean) => () => {
-      this.newCoop = coop
+    const pick = (n: number) => () => {
+      this.newPlayers = n
       this.show("new")
     }
+    const labels = [
+      "menu.onePlayer",
+      "menu.twoPlayers",
+      "menu.threePlayers",
+      "menu.fourPlayers",
+    ] as const
     return [
-      { label: t("menu.onePlayer"), action: pick(false) },
-      { label: t("menu.twoPlayers"), action: pick(true) },
+      ...labels.map((k, i) => ({ label: t(k), action: pick(i + 1) })),
       { label: `${ICON.back} ${t("back")}`, action: () => this.show("pilots") },
     ]
   }
@@ -424,7 +429,7 @@ export class Menu extends Scene {
     const el = document.createElement("input")
     el.type = "text"
     el.maxLength = MAX_NAME
-    el.placeholder = t(this.newCoop ? "menu.teamName" : "menu.pilotName")
+    el.placeholder = t(this.newPlayers > 1 ? "menu.teamName" : "menu.pilotName")
     el.value = this.newName
     el.autocomplete = "off"
     el.style.cssText =
@@ -465,8 +470,8 @@ export class Menu extends Scene {
     }
     this.closeNameInput()
     this.newName = name
-    // New pilot, step 3: the name (2P: the team name) creates the pilot
-    const p = newPilotSave(name, this.newDiff, this.newCoop)
+    // New pilot, step 3: the name (co-op: the team name) creates the pilot
+    const p = newPilotSave(name, this.newDiff, this.newPlayers)
     setPilot(withLoadout(p, loadout(p)))
     this.scene.start("Hangar")
   }

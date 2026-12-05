@@ -1,15 +1,22 @@
 // Pilot + settings persistence (replaces LOADSAVE.C CHARxxxx.FIL files).
 import { DIFF_NORMAL } from "../sim/consts.ts"
-import { type InvObj, OBJ_LIB } from "../sim/objects.ts"
+import { type InvObj, OBJ_LIB, SLOTS } from "../sim/objects.ts"
+
+/** co-op maximum (one special weapon slot per player) */
+export const MAX_PLAYERS = SLOTS.length
 
 export interface PilotSave {
   name: string
   score: number
   sweapon: number
-  /** web: 2P co-op team (desktop keyboard, fixed at creation); `name` is the team name */
-  coop?: boolean
-  /** 2P co-op: player 2's special weapon */
+  /** web: co-op team size 2..4 (desktop, fixed at creation; absent = 1); `name` is the team name */
+  players?: number
+  /** co-op: players 2..4's special weapons */
   sweapon2?: number
+  sweapon3?: number
+  sweapon4?: number
+  /** legacy (before 4 players): `true` = 2P team, read as `players: 2` */
+  coop?: boolean
   /** 0-based next wave of the Bravo sector (game_wave[0]) */
   wave: number
   /** Bravo sector difficulty (DIFF_EASY..DIFF_HARD) */
@@ -113,6 +120,12 @@ function topRuns(top: unknown[]): TopRun[] {
   })
 }
 
+/** Co-op team size from an untrusted save: 1..MAX_PLAYERS, legacy `coop: true` = 2. */
+function coopPlayers(n: unknown, coop: unknown): number {
+  if (Number.isInteger(n) && (n as number) >= 1 && (n as number) <= MAX_PLAYERS) return n as number
+  return coop === true ? 2 : 1
+}
+
 /** Fill defaults and drop untrusted junk. */
 function normalize(p: PilotSave): PilotSave {
   const stats = Object.fromEntries(
@@ -128,11 +141,16 @@ function normalize(p: PilotSave): PilotSave {
         },
       ]),
   )
-  const { coop, sweapon2, ...rest } = p
+  const { coop, players: n, sweapon2, sweapon3, sweapon4, ...rest } = p
+  const players = coopPlayers(n, coop)
+  const slots = { sweapon2, sweapon3, sweapon4 }
+  const coopSlots = Object.entries(slots).filter(
+    ([, v], i) => i + 2 <= players && Number.isInteger(v),
+  )
   const q: PilotSave = {
     ...rest,
-    ...(coop === true ? { coop } : {}),
-    ...(coop === true && Number.isInteger(sweapon2) ? { sweapon2 } : {}),
+    ...(players > 1 ? { players } : {}),
+    ...Object.fromEntries(coopSlots),
     stored: (Array.isArray(p.stored) ? p.stored : []).filter(
       (o) => o && Number.isInteger(o.num) && !!OBJ_LIB[o.type]?.specialw,
     ),
@@ -173,9 +191,9 @@ export function saveSettings(s: Settings): void {
   write(SETTINGS_KEY, s)
 }
 
-export function newPilotSave(name: string, diff = DIFF_NORMAL, coop = false): PilotSave {
+export function newPilotSave(name: string, diff = DIFF_NORMAL, players = 1): PilotSave {
   return {
-    ...(coop ? { coop } : {}),
+    ...(players > 1 ? { players } : {}),
     name,
     score: 0,
     sweapon: -1,

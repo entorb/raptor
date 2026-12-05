@@ -6,20 +6,20 @@ import type { LevelStats, PilotSave, Sector, TopRun } from "./data/save.ts"
 import type { EnemyLib, WaveMap } from "./data/types.ts"
 import { t } from "./i18n/i18n.ts"
 import { DIFF_TRAIN, DIFF_WRAP, MAX_SHIELD, Obj } from "./sim/consts.ts"
-import { Inventory, newPilotObjs } from "./sim/objects.ts"
+import { Inventory, newPilotObjs, type PlayerState, SLOTS } from "./sim/objects.ts"
 
 export interface Loadout {
-  plr: { score: number; sweapon: number; sweapon2?: number }
+  plr: PlayerState
   inv: Inventory
 }
 
 /** Build the runtime inventory for a saved pilot (fresh pilots get the starting loadout). */
 export function loadout(p: PilotSave): Loadout {
-  const plr = {
+  const plr: PlayerState = {
     score: p.score,
     sweapon: p.sweapon,
-    ...(p.coop ? { sweapon2: p.sweapon2 ?? -1 } : {}),
   }
+  for (const k of SLOTS.slice(1, p.players ?? 1)) plr[k] = p[k] ?? -1
   const inv = new Inventory(plr)
   if (p.objs.length) inv.load(p.objs, p.stored)
   else newPilotObjs(inv)
@@ -27,12 +27,14 @@ export function loadout(p: PilotSave): Loadout {
 }
 
 export function withLoadout(p: PilotSave, l: Loadout): PilotSave {
-  const sweapon2 = l.plr.sweapon2
+  const coop = Object.fromEntries(
+    SLOTS.slice(1).flatMap((k) => (l.plr[k] === undefined ? [] : [[k, l.plr[k]]])),
+  )
   return {
     ...p,
+    ...coop,
     score: l.plr.score,
     sweapon: l.plr.sweapon,
-    ...(sweapon2 === undefined ? {} : { sweapon2 }),
     objs: l.inv.save(),
     stored: l.inv.saveStored(),
   }
