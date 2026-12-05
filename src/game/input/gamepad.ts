@@ -94,6 +94,8 @@ export class PadSeats {
   /** player who just got a pad (`takePing`) */
   private pinged: number | null = null
   private readonly prev = new Map<number, Set<number>>()
+  /** buttons of every pad this frame, read before any seat changes */
+  private now = new Map<number, Set<number>>()
   /** per pad: buttons held at a join / seat change, ignored until released */
   private readonly muted = new Map<number, Set<number>>()
 
@@ -130,13 +132,14 @@ export class PadSeats {
   /** Keys held this frame by all pads; new presses join / move seats. */
   update(pads: readonly (Pad | null)[]): Map<string, Key> {
     const keys = new Map<string, Key>()
+    this.now = new Map(pads.flatMap((p) => (p ? [[p.index, padButtons(p)] as const] : [])))
     for (const pad of pads) if (pad) this.padKeys(pad, keys)
     return keys
   }
 
   /** Add one pad's held keys (muted buttons skipped) to `keys`. */
   private padKeys(pad: Pad, keys: Map<string, Key>): void {
-    const down = padButtons(pad)
+    const down = this.now.get(pad.index) ?? padButtons(pad)
     const was = this.prev.get(pad.index) ?? new Set()
     this.prev.set(pad.index, down)
     const table = this.tableOf(pad, (b) => down.has(b) && !was.has(b), down)
@@ -165,8 +168,8 @@ export class PadSeats {
     this.seats[to] = pad.index
     if (old >= 0 && other !== null && other !== pad.index) {
       this.seats[old] = other
-      // the displaced pad's held buttons would act for its new player
-      this.muted.set(other, new Set(this.prev.get(other)))
+      // the displaced pad's held buttons (this frame's, it may not be processed yet) would act for its new player
+      this.muted.set(other, new Set(this.now.get(other) ?? this.prev.get(other)))
     }
     this.pinged = to
     // next X goes to the next player still without a pad

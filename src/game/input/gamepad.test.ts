@@ -97,3 +97,17 @@ it("co-op: a swap mutes the held buttons of both pads until released", () => {
   s.edit = false
   expect(names(s.update([pad(0, [X]), pad(1, [15])]))).toEqual([" ", "ArrowRight"])
 })
+
+it("co-op: a swap mutes a button the displaced pad presses in the same frame", () => {
+  const s = new PadSeats()
+  s.players = 2
+  s.edit = true
+  s.update([pad(0, [X]), pad(1)])
+  s.update([pad(0), pad(1, [X])])
+  s.update([pad(0), pad(1)])
+  // pad 0 (P1) takes P2 while pad 1 newly presses A: pad 1 moves to P1, A must not send Enter
+  s.selected = 1
+  expect(names(s.update([pad(0, [X]), pad(1, [A])]))).toEqual([])
+  expect(s.seats.slice(0, 2)).toEqual([1, 0])
+  expect(names(s.update([pad(0), pad(1, [A])]))).toEqual([])
+})

@@ -946,9 +946,9 @@ export class Game extends Scene {
         .setInteractive({ useHandCursor: true })
         .on("pointerup", () => this.stepSeat(i - padSeats.selected)),
     )
-    // highlight the first player without a gamepad (a lost one, or the next to join)
+    // highlight the player whose pad was lost, else the first one without a gamepad
     const free = padSeats.seats.slice(0, n).indexOf(null)
-    padSeats.selected = Math.max(free, 0)
+    padSeats.selected = this.lostPad ?? Math.max(free, 0)
     const hint = this.add
       .text(x, y + 26, "", { fontFamily: UI.font, fontSize: "15px" })
       .setOrigin(0.5)
