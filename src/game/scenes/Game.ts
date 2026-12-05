@@ -113,8 +113,14 @@ const REPORT_COLS = [[160], [90, 220], [40, 140, 240], [-10, 80, 170, 260]]
 /** results panel column header of player `i` of `n` (3+ columns are too narrow for "PLAYER n") */
 /** gold, silver, bronze, steel */
 const MEDAL_COLORS = [0xff_d2_3d, 0xc8_d0_dc, 0xcd_7f_32, 0x6a_72_80]
-/** mission report row: `pct` draws bars (+ medals in co-op), `low` = lower is better */
-type ReportRow = { label: string; vals: string[]; pct?: (number | null)[]; low?: boolean }
+/** mission report row: `nums` rank the co-op medals (`low` = lower is better), `bar` = draw them as % bars */
+type ReportRow = {
+  label: string
+  vals: string[]
+  nums?: (number | null)[]
+  bar?: boolean
+  low?: boolean
+}
 const reportHead = (i: number, n: number) => (n > 2 ? `P${i + 1}` : tr("game.player", { n: i + 1 }))
 
 /** player bank frame (0..6) */
@@ -1485,7 +1491,7 @@ export class Game extends Scene {
 
   /**
    * Mission report rows (label + one value per ship); co-op adds the credits each pilot earned,
-   * scaled to the `payout` (half on a death, +bonus on 100% kills; P2 takes the rounding).
+   * scaled to the `payout` (half on a death, +bonus on 100% kills; P1 takes the rounding).
    */
   private reportRows(payout: number): ReportRow[] {
     const w = this.world
@@ -1493,7 +1499,8 @@ export class Game extends Scene {
     const pctRow = (label: string, pct: (number | null)[], low = false): ReportRow => ({
       label,
       vals: pct.map((p) => (p === null ? "-" : `${p}%`)),
-      pct,
+      nums: pct,
+      bar: true,
       low,
     })
     const share = (n: number, of: number) => (of ? Math.floor((n * 100) / of) : null)
@@ -1517,21 +1524,24 @@ export class Game extends Scene {
       const total = ss.reduce((n, st) => n + st.credits, 0)
       const shares = ss.map((st) => (total ? Math.floor((st.credits * payout) / total) : 0))
       shares[0] = payout - shares.slice(1).reduce((a, b) => a + b, 0)
-      rows.unshift({ label: tr("game.repCredits"), vals: shares.map((cr) => `${cr} CR`) })
+      // plain numbers: "CR" would run into the medal
+      rows.unshift({ label: tr("game.repCredits"), vals: shares.map(String), nums: shares })
     }
     return rows
   }
 
   /** Bar under a report percentage (capped at 100%) and, in co-op, the player's medal text. */
   private reportBar(g: GameObjects.Graphics, x: number, y: number, row: ReportRow, i: number) {
-    const p = row.pct?.[i]
+    const p = row.nums?.[i]
     if (p === undefined || p === null) return []
-    const fill = row.low ? 0xff_6b_5a : 0x39_d0_ff
-    g.fillStyle(0x39_d0_ff, 0.18).fillRect(x - 35, y + 11, 70, 4)
-    g.fillStyle(fill, 0.9).fillRect(x - 35, y + 11, (70 * Math.min(p, 100)) / 100, 4)
-    if (!row.pct || row.pct.length < 2) return []
+    if (row.bar) {
+      const fill = row.low ? 0xff_6b_5a : 0x39_d0_ff
+      g.fillStyle(0x39_d0_ff, 0.18).fillRect(x - 35, y + 11, 70, 4)
+      g.fillStyle(fill, 0.9).fillRect(x - 35, y + 11, (70 * Math.min(p, 100)) / 100, 4)
+    }
+    if (!row.nums || row.nums.length < 2) return []
     // medal: 1 + players strictly better (ties share a rank); damage: lower is better
-    const better = row.pct.filter((q) => q !== null && (row.low ? q < p : q > p)).length
+    const better = row.nums.filter((q) => q !== null && (row.low ? q < p : q > p)).length
     const mx = x + 40
     g.fillStyle(MEDAL_COLORS[better] ?? 0x6a_72_80, 1).fillCircle(mx, y, 9)
     g.lineStyle(1.5, 0xff_ff_ff, 0.5).strokeCircle(mx, y, 9)

@@ -55,6 +55,15 @@ export class Tiles {
   destroyed = 0
   /** web: ship that last damaged each map spot (mission report credit) */
   hitBy: (PlayerShip | null)[] = []
+  /** web: every ship that damaged each map spot (shares its money) */
+  hurtBy: PlayerShip[][] = []
+
+  /** web: credit damage on `spot` to `p` (last hitter + money share) */
+  mark(spot: number, p: PlayerShip): void {
+    this.hitBy[spot] = p
+    const list = this.hurtBy[spot] as PlayerShip[]
+    if (!list.includes(p)) list.push(p)
+  }
 
   /** TILE_CacheLevel */
   load(flats: number[], set: Omit<TileSet, "cells"> = FLATS): void {
@@ -67,6 +76,7 @@ export class Tiles {
     this.structs = 0
     this.destroyed = 0
     this.hitBy = new Array(MAP_SIZE).fill(null)
+    this.hurtBy = Array.from({ length: MAP_SIZE }, () => [])
     for (let i = 0; i < MAP_SIZE; i++) {
       const f = flats[i] ?? 0
       this.money[i] = set.bounty[f] ?? 0
@@ -90,6 +100,9 @@ function doDamage(w: World, mapspot: number, damage: number): void {
     const x = ix + (xlookup[loop] as number)
     if (x < 0 || x >= MAP_COLS) continue
     t.hits[spot] = (t.hits[spot] as number) - damage
+    // chain explosion: credited to whoever hurt the exploding spot
+    const from = t.hurtBy[mapspot] as PlayerShip[]
+    for (const p of from.length ? from : [w.hitter]) t.mark(spot, p)
     t.hitBy[spot] = t.hitBy[mapspot] ?? w.hitter
   }
 }
@@ -100,7 +113,7 @@ export function tileDamageAll(w: World): void {
   for (const ts of t.tspots) {
     if (t.eitems[ts.mapspot] !== t.titems[ts.mapspot]) {
       t.hits[ts.mapspot] = (t.hits[ts.mapspot] as number) - 20
-      t.hitBy[ts.mapspot] = w.hitter
+      t.mark(ts.mapspot, w.hitter)
     }
   }
 }
@@ -147,7 +160,7 @@ function thinkSpots(w: World): void {
         w.sfx3d("GEXPLO", x + 16, y + 16)
         doDamage(w, mapspot, 5)
         w.plr.score += t.money[mapspot] as number
-        by.stats.credits += t.money[mapspot] as number
+        w.payCredits(t.money[mapspot] as number, t.hurtBy[mapspot] as PlayerShip[], by)
         explode(w, n, 10)
         w.startAnim(Anim.LARGE_GROUND_EXPLO1, x + 16, y + 16)
         t.tdead[mapspot] = 1
@@ -225,7 +238,7 @@ function hitSpot(w: World, damage: number, x: number, y: number): TileSpot | nul
     const over = x >= ts.x && x < ts.x + MAP_BLOCKSIZE && y >= ts.y && y < ts.y + MAP_BLOCKSIZE
     if (over && t.eitems[ts.mapspot] !== t.titems[ts.mapspot]) {
       t.hits[ts.mapspot] = (t.hits[ts.mapspot] as number) - damage
-      t.hitBy[ts.mapspot] = w.hitter
+      t.mark(ts.mapspot, w.hitter)
       return ts
     }
   }
