@@ -1,5 +1,5 @@
 // Pilot + settings persistence (replaces LOADSAVE.C CHARxxxx.FIL files).
-import { DIFF_NORMAL } from "../sim/consts.ts"
+import { DIFF_NORMAL, DIFF_TRAIN } from "../sim/consts.ts"
 import { type InvObj, OBJ_LIB, SLOTS } from "../sim/objects.ts"
 
 /** co-op maximum (one special weapon slot per player) */
@@ -154,11 +154,15 @@ function normalize(p: PilotSave): PilotSave {
     stored: (Array.isArray(p.stored) ? p.stored : []).filter(
       (o) => o && Number.isInteger(o.num) && !!OBJ_LIB[o.type]?.specialw,
     ),
-    sector: SECTORS.includes(p.sector as Sector) ? p.sector : "bravo",
+    sector:
+      SECTORS.includes(p.sector as Sector) && p.diff !== DIFF_TRAIN ? p.sector : sectorDefault(p),
     stats,
   }
   return { ...q, train: q.train ?? 0 }
 }
+
+// BabyGunner pilots (DIFF_TRAIN) fly training only
+const sectorDefault = (p: PilotSave): Sector => (p.diff === DIFF_TRAIN ? "train" : "bravo")
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 

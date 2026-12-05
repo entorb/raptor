@@ -22,7 +22,7 @@ import {
   promptInstall,
 } from "../pwa.ts"
 import { setPilot } from "../session.ts"
-import { DIFF_EASY, DIFF_HARD, DIFF_NORMAL } from "../sim/consts.ts"
+import { DIFF_EASY, DIFF_HARD, DIFF_NORMAL, DIFF_TRAIN } from "../sim/consts.ts"
 import {
   backdrop,
   bindKeys,
@@ -36,11 +36,17 @@ import {
   UI,
 } from "../ui/textMenu.ts"
 
-/** Pilot titles by difficulty, from DIFF_EASY (training is a sector, not a difficulty). */
-const DIFF_NAMES: StringKey[] = ["diff.rookie", "diff.veteran", "diff.elite"]
+/** Pilot titles by difficulty, from DIFF_TRAIN (web: BabyGunner, training sector only). */
+const DIFF_NAMES: StringKey[] = ["diff.baby", "diff.rookie", "diff.veteran", "diff.elite"]
+const DIFF_INFOS = [
+  "diff.babyInfo",
+  "diff.rookieInfo",
+  "diff.veteranInfo",
+  "diff.eliteInfo",
+] as const
 
 const diffName = (diff: number) => {
-  const key = DIFF_NAMES[diff - DIFF_EASY]
+  const key = DIFF_NAMES[diff]
   return key ? t(key) : ""
 }
 
@@ -362,7 +368,7 @@ export class Menu extends Scene {
 
   /** New pilot footer: what the difficulty under the cursor means. */
   private diffInfo(index: number): void {
-    const key = (["diff.rookieInfo", "diff.veteranInfo", "diff.eliteInfo"] as const)[index]
+    const key = DIFF_INFOS[index]
     this.info.setText(key ? t(key) : "")
   }
 
@@ -373,6 +379,7 @@ export class Menu extends Scene {
       this.show("name")
     }
     return [
+      { label: t("diff.baby"), detail: t("diff.training"), action: pick(DIFF_TRAIN) },
       { label: t("diff.rookie"), detail: t("diff.easy"), action: pick(DIFF_EASY) },
       { label: t("diff.veteran"), detail: t("diff.normal"), action: pick(DIFF_NORMAL) },
       { label: t("diff.elite"), detail: t("diff.hard"), action: pick(DIFF_HARD) },

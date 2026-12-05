@@ -199,6 +199,8 @@ export class Inventory {
   /** Web: weapons offloaded in the shop (not on board: no cargo slot, not in the special cycle). */
   stored: InvObj[] = []
   p_objs: (InvObj | null)[] = new Array(Obj.LAST_OBJECT).fill(null)
+  /** Web: BabyGunner pilots never lose weapons on low-shield hits. */
+  keep = false
   /** Set to EMPTY by OBJS_Add (RAP.C g_oldsuper/g_oldshield). */
   onAdd: () => void = () => undefined
 
@@ -495,6 +497,7 @@ export class Inventory {
 
   /** OBJS_LoseObj: lose the current special weapon (of the hit ship), else the last losable item. */
   loseObj(slot: SpecialSlot = "sweapon"): boolean {
+    if (this.keep) return false
     const sw = this.plr[slot] ?? EMPTY
     if (sw === EMPTY) {
       for (let type = Obj.LAST_OBJECT - 1; type >= 0; type--) {
@@ -511,8 +514,9 @@ export class Inventory {
 }
 
 /** New pilot loadout (WINDOWS.C register dialog). */
-export function newPilotObjs(inv: Inventory): void {
+export function newPilotObjs(inv: Inventory, baby = false): void {
   inv.add(Obj.FORWARD_GUNS)
+  if (baby) inv.add(Obj.MINI_GUN)
   inv.add(Obj.ENERGY)
   inv.add(Obj.ENERGY)
   inv.add(Obj.ENERGY)
