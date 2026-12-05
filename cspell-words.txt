@@ -33,6 +33,7 @@ autofeuer
 basepic
 beenden
 beforeinstallprompt
+beitreten
 bereits
 beschädigt
 bestätigen
@@ -50,6 +51,8 @@ bodenziele
 bord
 bosse
 bossflag
+Bossradar
+brauchen
 braucht
 breakbeat
 breite
@@ -106,6 +109,7 @@ enemyshot
 englx
 engx
 engy
+Entfernung
 entorb
 eobj
 eplasma
@@ -145,6 +149,7 @@ freeverb
 frntlas
 fängt
 gamepadconnected
+gamepaddisconnected
 ganim
 gcnt
 gcqx
@@ -152,6 +157,7 @@ gebäude
 geflogen
 gegen
 gegner
+geht
 gekauft
 geladen
 gemacht
@@ -160,6 +166,7 @@ genug
 gerät
 geschafft
 gesichert
+getrennt
 gewonnen
 gexplo
 gezündet
@@ -300,6 +307,7 @@ oldx
 onlyflag
 optionen
 ospark
+padless
 panzerung
 pfeile
 phasenschild
@@ -359,6 +367,7 @@ schüsse
 segoe
 segs
 sektor
+selbstzielenden
 selbstzielender
 selbstzielendes
 selfcheck
@@ -410,6 +419,7 @@ ssmoke
 stackables
 startbildschirm
 startendwave
+Startet
 startfadeflag
 startframe
 startg
@@ -447,6 +457,7 @@ tkick
 todesstrahl
 torben
 trainflag
+Trainingsmissionen
 trainingssimulation
 treffen
 trem
@@ -457,6 +468,7 @@ twreck
 unblurred
 unequips
 ungelenkte
+unspawned
 unstub
 unten
 verdient
@@ -475,6 +487,7 @@ waffe
 waffen
 wasd
 waveflag
+wechseln
 weiter
 welche
 welle
@@ -502,4 +515,5 @@ zurück
 zwillingsblaster
 zwillingslaser
 überall
+übernimmt
 überspringen

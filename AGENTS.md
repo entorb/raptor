@@ -67,9 +67,23 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   cache a translated string in a module constant. Headers (RAPTOR, CALL OF THE VOID, HANGAR, SUPPLY SHOP,
   MISSION BRIEFING) and item names (`OBJ_LIB`) stay English. `Game.ts` imports it as `tr` (local `t` vars).
   German words in `strings.ts` go into `cspell-words.txt`.
-- `src/game/input/gamepad.ts` (web addition): polls the standard-mapping gamepad and dispatches
-  synthetic keyboard events on `window` (keyCode patched in, Phaser reads it): D-pad/stick = arrows,
-  A = Enter, B = Esc, X = Space, Start = P, LB = Alt, RB = Shift. No scene has gamepad code.
+- `src/game/input/gamepad.ts` (web addition): polls the standard-mapping gamepads and dispatches
+  synthetic keyboard events on `window` (keyCode patched in, Phaser reads it). 1 player and menus:
+  every pad plays P1 (D-pad/stick = arrows, A = Enter, B = Esc, X = Space, Start = P, LB = Alt,
+  RB = Shift). Co-op: `PadSeats` (`padSeats` singleton, session only: identical pads have no stable
+  id) maps players to `Gamepad.index`; a free pad sends nothing. While `edit` (`Game` sets it while
+  waiting or paused) the seat row highlights `padSeats.selected` (LEFT/RIGHT in the briefing, a
+  row of its own in the pause menu, tap on a name) and X on any pad takes that seat (swap with the
+  pad there; the held X is muted, so it never presses START; `takePing` -> `Game.flashSeat` pulses
+  the name; the highlight jumps to the next padless player); seat 2 sends the P2 keys
+  (WASD, A = Tab, LB = Q, RB = E), seats 3, 4 only B/X/Start and `GameInput.readPad` reads the rest
+  via `seatButtons`. `gamepaddisconnected` frees the seat and reports it (`takeLost`): `Game.updateSeats`
+  pauses the flight and the pause menu names the player and preselects the seat; X on any pad takes it back.
+  `Game.seatRow` (briefing panel + pause menu) shows each player's pad / keyboard / "press X";
+  START is refused while players 3, 4 have no pad (`missingPads`, message in the seat hint line).
+  Browser tests: mock `navigator.getGamepads` (objects with `index`), dispatch a fake
+  `gamepadconnected` to start polling; import app modules via their loaded URL (vite adds `?t=`,
+  a plain `import("/raptor/game/...")` can be a second module instance).
 - `ui/textMenu.ts` shared UI (reuse, don't re-inline): `bindKeys` (arrows/WASD/Enter/Space with a guard), `glowText` (glow title, padding 1.5x blur), `statusText`, `changeVolume`, `backButton(...).focus`,
   `rollCredits` (status line credits roll up: Hangar arrival via `HangarData.earned`, shop trades),
   `stepVolume`; `TextMenu` plays `Audio.ui("move"|"confirm"|"back")` menu sounds.
@@ -97,19 +111,23 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   per `CHARGE_SHIELD` = 48 idle frames (DOS 96), firing pauses the counter (DOS reset it).
   `SPECIAL_KEYS` = number keys for special weapons in shop order (by price, not DOS order; also
   used by the mission briefing and the HUD weapon strip).
-- 2P co-op (web addition, desktop keyboard only): fixed per pilot at creation (`PilotSave.coop`,
-  `name` = team name; new pilot flow `Menu`: players -> difficulty -> name, the players step is
-  skipped on `TOUCH`; coop saves are listed "2P" and not flyable on touch). Shared inventory,
-  credits and shield (both ships explode at 0); each player has an own special weapon
-  (`PlayerState.sweapon` / `sweapon2`, `Inventory` methods take a `SpecialSlot`; a weapon that
+- Co-op, up to 4 players (web addition, desktop: P1/P2 keyboard or gamepads 1/2, P3/P4 gamepads 3/4 only):
+  fixed per pilot at creation (`PilotSave.players` 2..4; legacy saves `coop: true` load as 2,
+  `save.ts normalize`; `name` = team name; new pilot flow `Menu`: players -> difficulty -> name, the players step is
+  skipped on `TOUCH`; co-op saves are listed "<n>P" and not flyable on touch). Shared inventory,
+  credits and shield (all ships explode at 0); each player has an own special weapon
+  (`objects.ts SLOTS`: `sweapon`, `sweapon2..4`, `Inventory` methods take a `SpecialSlot`; a weapon that
   runs out / is lost / sold moves every slot holding it). Sim: `World.ships: PlayerShip[]`
-  (1 or 2, ctor `players`), `World.cur` = ship being processed (fires, gets hit via `hitShip`),
+  (1..4, ctor `players`), `World.cur` = ship being processed (fires, gets hit via `hitShip`),
   own fire cooldown (`PlayerShip.shotLib`), `Shot.owner` / `AnimObj.ship` for followers; enemy
   aim and kamikaze chase target `nearestShip`; hits/pickups test every ship; no ship-vs-ship
-  collision; fly-off in own lanes (`flyLanes`, left ship left of center); enemies get 50% more hits (`enemy.ts coopHits`). With one ship every loop is a single
-  iteration: 1P RNG order stays DOS-exact (`demo.test.ts`). Keys (`GameInput.readTwo`): P1 arrows,
-  Shift/Alt, Enter, 1..0,-; P2 WASD, E/Q, Tab; Space = auto-fire for both; gamepad = P1.
-  P2 art: `player2` texture (`ships.ts PLAYER2_PAL`, amber; `Game.ts P2_TINT`).
+  collision; start and fly-off in own lanes 80 px apart (`world.ts laneDx`; start left to right P2, P1, P3, P4;
+  `flyLanes` keeps the ships' x order); enemies get more hits (`enemy.ts COOP_HITS`: 2P 1.5x, 3P 1.75x, 4P 2x); the shared shield takes damage * 3/(n+2) (`world.ts subEnergy`, remainder carried in `dmgRest`: 2P 1.33x .. 4P 2x effective shield, incl. pickups and phase shields). With one ship every loop is a single
+  iteration: 1P RNG order stays DOS-exact (`demo.test.ts`). Keys (`GameInput.readCoop`): P1 arrows,
+  Shift/Alt, Enter, 1..0,-; P2 WASD, E/Q, Tab; Space = auto-fire for all; gamepad n = player n.
+  Art: `player2..4` textures (`ships.ts PLAYER2_PAL` amber, `PLAYER3_PAL` green, `PLAYER4_PAL` pink;
+  `Game.ts PLAYER_TINTS`/`PLAYER_TEX`/`PLAYER_COLORS`). HUD: one special icon per player; weapon strip
+  marks P1 inner frame, P2 outer frame, P3/P4 bars above (`Game.weaponMark`).
 - Hidden god mode: key G in `Game` (`toggleGod`, dev builds only, `import.meta.env.DEV`): `World.god` (DOS `godmode`: no damage, no
   death) and +10000000 CR per activation; stays on for later missions (`session.ts`
   `godMode()`/`setGodMode()`, not saved). Keep it out of the briefing; it is documented in README.
@@ -144,16 +162,19 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   Training wave 1 is a web-only beginner wave (`data/s1_training.ts BEGINNER_MAP`: map 0 terrain,
   hand-picked spawns, shield carriers only, early boss with `easyBoss`); waves 2-5 fly DOS maps
   0-3. `campaign.ts waveMap(sector, wave)` maps a sector wave to its DOS map index + map.
+  BabyGunner (web, kids): pilot `diff` = `DIFF_TRAIN`; `campaign.ts isBaby`/`pilotSectors` (Hangar shows only
+  Training, `save.ts normalize` forces `sector: "train"`), new pilots start with the Auto-Track Minigun
+  (`newPilotObjs(inv, baby)`), `Inventory.keep` (set in `loadout`) makes `loseObj` a no-op.
   `PilotSave.done` = Bravo waves ever finished. Hangar = Mission Briefing / Shop (Buy/Sell toggle row) /
   Exit. Launch screen (`Hangar.buildLaunch`, own keyboard grid: sector boxes, wave boxes, Launch):
   preselects `p.sector` + `defaultWave` (next unfinished), any `playable` wave, the level's top 10
   below. A wave != `nextWave` is a replay: `afterWave(p, result, sector, wave, earned)` keeps
   credits/loadout. `PilotSave.stats[b<w>|t<w>]` = completions + top-10 runs (`TopRun`: credits + enemy kill %, old saves stored plain numbers). A completed
   wave (replay or not) shows a results panel (`Game.showResults`): credits, a mission report
-  (`Game.reportRows`: enemies/buildings destroyed, damage taken, shots fired; 2P: one column per
-  player with a header in the engine glow color + credits earned each, scaled to the payout) from
-  `PlayerShip.stats` (kills/buildings credited to the last hitter: `Ship.hitBy`, `Tiles.hitBy`,
-  `World.hitter` = `shooter` during SHOTS_Think, else `cur`; boss money is split evenly) and the
+  (`Game.reportRows`: enemies/buildings destroyed, damage taken, each with a bar (`reportBar`, damage red, capped at 100%); co-op: medals 1-4 per row (ties share a rank, damage: lower is better); one column per
+  player (`REPORT_COLS`; 3+ players: short "P<n>" headers) with a header in the engine glow color + credits earned each, scaled to the payout) from
+  `PlayerShip.stats` (kills/buildings credited to the last hitter: `Ship.hitBy`, `Tiles.hitBy`; their money split evenly over every ship that damaged them: `Ship.hurtBy`/`Tiles.hurtBy` via `markHit`/`Tiles.mark`, `World.payCredits`, last hitter takes the remainder; chain explosions inherit the source spot's damagers;
+  `World.hitter` = `shooter` during SHOTS_Think, else `cur`; boss money is split evenly over all players) and the
   level's top 10 with this run in gold; a death shows the same panel (red title, half payout); Continue (tap, Enter/Space keyup) goes to the Hangar main screen. A completed wave refills the shield to at least 50% (`Game.end`); 100% enemy kills pay a +10% credit bonus (`Game.end`, shown on the results panel). Death and abort reload the
   last save (`reloadPilot`): weapons lost in flight come back. The HUD shows credits earned this run.
   The Hangar back icon is only shown on the shop and launch screens (hangar has an Exit row).
@@ -219,6 +240,9 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   (TAKE), so a type both on board and stored gets two rows (`Shop.boardRows`). Tabs: LEFT/RIGHT step
   in screen order, no wrap (`Shop.stepTab`). Buy tab: owned non-stackables (on board or stored) =
   `MenuItem.strong` (bold accent, never dimmed); the card shows on board + stored counts.
+- Web addition: Boss Radar (`Obj.RADAR` = 24, appended after the money items so DOS indexes stay;
+  `buyList` skips `moneyflag`): `enemy.ts bossDistance` = map rows to the next unspawned boss, drawn by
+  `Game.drawScanner` as a shrinking amber bar in the damage scanner's spot until the boss spawns.
 - Web change: Twin Blasters can't be sold (`canSell`) and are never lost on shield hits.
 - Stackables (`onlyflag`): shield energy (25% per unit, max 100%, can't sell below 25%), nova
   bombs (max 5), damage scanner (max 1). Phase shields are separate objects, max 5.
