@@ -710,6 +710,17 @@ function explodeGround(w: World, s: Ship, cx: number, cy: number): void {
   }
 }
 
+/** Web: map rows until the next boss spawns (boss radar); -1 when no boss is left to spawn. */
+export function bossDistance(w: World): number {
+  const e = w.enemies
+  if (e.end_waveflag) return -1 // the last spawn (cur) is out too
+  for (let i = e.cur; i < e.spawns.length; i++) {
+    const sp = e.spawns[i] as Spawn
+    if (sp.level !== EB_NOT_USED && e.lib[sp.slib]?.bossflag) return Math.max(0, e.tiley - sp.y)
+  }
+  return -1
+}
+
 /** ENEMY_GetBaseDamage: average remaining boss hit points in percent (damage scanner). */
 export function enemyBaseDamage(w: World): number {
   let total = 0

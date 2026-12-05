@@ -81,7 +81,9 @@ export const Obj = {
   ITEMBUY4: 21,
   ITEMBUY5: 22,
   ITEMBUY6: 23,
-  LAST_OBJECT: 24,
+  /** web addition: boss radar (after the money items, keeps the DOS indexes) */
+  RADAR: 24,
+  LAST_OBJECT: 25,
 } as const
 export type ObjType = (typeof Obj)[keyof typeof Obj]
 export const LAST_WEAPON = Obj.DEATH_RAY

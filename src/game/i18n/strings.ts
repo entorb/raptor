@@ -199,6 +199,10 @@ export const STRINGS = {
     "Damage scanner: shows the boss hull integrity.",
     "Schadensscanner: zeigt den Rumpfzustand des Bosses.",
   ),
+  "desc.radar": e(
+    "Boss radar: shows the distance to the boss.",
+    "Bossradar: zeigt die Entfernung zum Boss.",
+  ),
 
   "ctl.touchSteer": e(
     "STEER        drag anywhere (also beside the game)",

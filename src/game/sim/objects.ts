@@ -149,6 +149,14 @@ export const OBJ_LIB: ObjLib[] = [
   money("Credit Cache 4", 35_200),
   money("Credit Cache 5", 122_500),
   money("Energy Crystal", 50),
+  // web addition: distance to the boss (HUD bar until it shows up)
+  defLib("Boss Radar", 25_000, {
+    shoot: false,
+    forever: false,
+    onlyflag: true,
+    loseit: false,
+    specialw: false,
+  }),
 ]
 
 /**
@@ -355,7 +363,7 @@ export class Inventory {
     const lib = OBJ_LIB[type]
     if (!(cur && lib)) return 0
     this.plr.score += this.getResale(type)
-    if (type === Obj.DETECT) {
+    if (type === Obj.DETECT || type === Obj.RADAR) {
       // DOS only unequips it (and leaks the link); remove it for real
       this.remove(cur)
       this.p_objs[type] = null
@@ -449,7 +457,8 @@ export class Inventory {
   /** STORE.C MakeBuyItems: buyable items sorted by cost. */
   buyList(): ObjType[] {
     const out: ObjType[] = []
-    for (let t = 0; t < Obj.ITEMBUY1; t++) if (this.canBuy(t as ObjType)) out.push(t as ObjType)
+    for (let t = 0; t < Obj.LAST_OBJECT; t++)
+      if (!OBJ_LIB[t]?.moneyflag && this.canBuy(t as ObjType)) out.push(t as ObjType)
     return out.sort((a, b) => this.getCost(a) - this.getCost(b))
   }
 

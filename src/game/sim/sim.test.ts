@@ -10,7 +10,7 @@ import {
   PLAYERINITX,
   PLAYERWIDTH,
 } from "./consts.ts"
-import { markHit, type Ship } from "./enemy.ts"
+import { bossDistance, markHit, type Ship } from "./enemy.ts"
 import { initMobj, moveEobj, moveSobj, newMove } from "./move.ts"
 import { Buy, Inventory, MAX_OBJS, newPilotObjs } from "./objects.ts"
 import { Rng } from "./rng.ts"
@@ -62,10 +62,20 @@ describe("Inventory (OBJECTS.C)", () => {
   it("full() matches buy SHIPFULL (shop greys out maxed items)", () => {
     const { plr, inv } = fresh()
     plr.score = 99_999_999
-    for (const t of [Obj.ENERGY, Obj.MEGA_BOMB, Obj.SUPER_SHIELD, Obj.DETECT]) {
+    for (const t of [Obj.ENERGY, Obj.MEGA_BOMB, Obj.SUPER_SHIELD, Obj.DETECT, Obj.RADAR]) {
       while (!inv.full(t)) expect(inv.buy(t)).toBe(Buy.GOTIT)
       expect(inv.buy(t)).toBe(Buy.SHIPFULL)
     }
+  })
+  it("boss radar (web): buyable, sold for real", () => {
+    const { plr, inv } = fresh()
+    plr.score = 25_000
+    expect(inv.buyList()).toContain(Obj.RADAR)
+    expect(inv.buy(Obj.RADAR)).toBe(Buy.GOTIT)
+    expect(inv.isEquip(Obj.RADAR)).toBe(true)
+    inv.sell(Obj.RADAR)
+    expect(inv.isEquip(Obj.RADAR)).toBe(false)
+    expect(plr.score).toBe(12_500)
   })
   it("buy/sell energy, resale is half price", () => {
     const { plr, inv } = fresh()
@@ -193,9 +203,16 @@ describe("training beginner wave (web)", () => {
     const w = new World(0, plr, inv, DIFF_TRAIN, BEGINNER_MAP)
     w.god = true
     let boss: Ship | undefined
-    for (let f = 0; f < 5000 && !boss && w.step(NO_INPUT); f++)
+    let last = Number.POSITIVE_INFINITY
+    for (let f = 0; f < 5000 && !boss && w.step(NO_INPUT); f++) {
       boss = w.enemies.ships.find((s) => s.lib.bossflag)
+      // boss radar counts down until the boss spawns
+      const d = bossDistance(w)
+      if (!boss) expect(d).toBeLessThanOrEqual(last)
+      last = d
+    }
     expect(boss?.hits).toBe(75)
+    expect(bossDistance(w)).toBe(-1)
   })
 })
 
