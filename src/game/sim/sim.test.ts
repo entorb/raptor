@@ -10,7 +10,7 @@ import {
   PLAYERINITX,
   PLAYERWIDTH,
 } from "./consts.ts"
-import type { Ship } from "./enemy.ts"
+import { markHit, type Ship } from "./enemy.ts"
 import { initMobj, moveEobj, moveSobj, newMove } from "./move.ts"
 import { Buy, Inventory, MAX_OBJS, newPilotObjs } from "./objects.ts"
 import { Rng } from "./rng.ts"
@@ -305,6 +305,25 @@ describe("co-op (web)", () => {
     expect(boss.lib.money).toBeGreaterThan(0)
     expect(a.stats.credits - (before[0] ?? 0)).toBe(half)
     expect(b.stats.credits - (before[1] ?? 0)).toBe(boss.lib.money - half)
+  })
+
+  it("splits an enemy's money evenly between every ship that damaged it", () => {
+    const { w } = coop()
+    w.god = true
+    let s: Ship | undefined
+    for (let f = 0; f < 5000 && !s && w.step([NO_INPUT, NO_INPUT]); f++)
+      s = w.enemies.ships.find((e) => !e.lib.bossflag && e.lib.money > 1)
+    if (!s) throw new Error("no enemy")
+    const [a, b] = w.ships as [NonNullable<(typeof w.ships)[0]>, NonNullable<(typeof w.ships)[1]>]
+    const before = [a.stats.credits, b.stats.credits]
+    markHit(s, a)
+    markHit(s, b)
+    s.hits = 0
+    w.step([NO_INPUT, NO_INPUT])
+    const half = s.lib.money >> 1
+    expect(a.stats.credits - (before[0] ?? 0)).toBe(half)
+    expect(b.stats.credits - (before[1] ?? 0)).toBe(s.lib.money - half)
+    expect(b.stats.kills).toBe(1)
   })
 
   it.each([2, 4])("flies off in separate lanes after the wave (%i players)", (n) => {

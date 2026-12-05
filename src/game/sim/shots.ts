@@ -6,6 +6,7 @@ import {
   enemyDamageEnergy,
   enemyGetRandom,
   enemyGetRandomAir,
+  markHit,
   type Ship,
 } from "./enemy.ts"
 import { initMobj, type MoveObj, moveSobj, newMove } from "./move.ts"
@@ -341,7 +342,7 @@ function shootTurret(w: World, lib: ShotLib, cx: number, cy: number): boolean {
   w.sfx("TURRET")
   const a = get(w, lib, cx, cy) as Shot
   enemy.hits -= lib.hits
-  enemy.hitBy = w.hitter
+  markHit(enemy, w.hitter)
   a.move.x = enemy.move.x + r.random(enemy.width) - 1
   a.move.y = enemy.move.y + r.random(enemy.height) - 1
   a.move.x2 = cx
@@ -452,7 +453,7 @@ function beamTarget(w: World, shot: Shot, lib: ShotLib): void {
   for (const enemy of w.enemies.ships) {
     if (shot.x > enemy.x && shot.x < enemy.x2 && enemy.y < shot.owner.cy && enemy.y > -30) {
       enemy.hits -= lib.hits
-      enemy.hitBy = w.hitter
+      markHit(enemy, w.hitter)
       if (enemy.hits !== -1) {
         shot.move.y2 = enemy.y + enemy.hly
         return
@@ -578,7 +579,7 @@ function finishShot(w: World, shot: Shot, lib: ShotLib): boolean {
     tileDamageAll(w)
     for (const enemy of w.enemies.ships) {
       enemy.hits -= lib.hits
-      enemy.hitBy = w.hitter
+      markHit(enemy, w.hitter)
     }
     w.startfadeflag = true
     w.startAnim(Anim.SUPER_SHIELD, 0, 0)

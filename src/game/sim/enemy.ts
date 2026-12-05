@@ -97,6 +97,8 @@ export interface Ship {
   seen: boolean
   /** web: ship that last damaged it (mission report credit) */
   hitBy?: PlayerShip
+  /** web: every ship that damaged it (shares its money) */
+  hurtBy: PlayerShip[]
   /** set when ENEMY_Remove freed the slot (DOS sets item = ~0) */
   removed: boolean
 }
@@ -204,6 +206,7 @@ function add(w: World, sp: Spawn): void {
     suckagain: 0,
     seen: false,
     removed: false,
+    hurtBy: [],
   }
   n.x += 16 - n.hlx
   n.y += 16 - n.hly
@@ -303,7 +306,7 @@ export function enemyDamage(w: World, f: Filter, x: number, y: number, damage: n
     if (f === "air" && s.groundflag) continue
     if (inside(s, x, y)) {
       s.hits -= damage
-      s.hitBy = w.hitter
+      markHit(s, w.hitter)
       if (f !== "all" && w.curplr_diff === DIFF_TRAIN) s.hits -= damage
       return true
     }
@@ -317,7 +320,7 @@ export function enemyDamageEnergy(w: World, x: number, y: number, damage: number
     if (s.groundflag) continue
     if (inside(s, x, y)) {
       s.hits--
-      s.hitBy = w.hitter
+      markHit(s, w.hitter)
       if (s.lib.suck) {
         if (s.suckagain > 0) s.suckagain -= damage
         else {
@@ -534,12 +537,18 @@ function shootShip(w: World, s: Ship): void {
   }
 }
 
+/** web: credit damage to `p` (mission report: last hitter + money share). */
+export function markHit(s: Ship, p: PlayerShip): void {
+  s.hitBy = p
+  if (!s.hurtBy.includes(p)) s.hurtBy.push(p)
+}
+
 /** ENEMY_Think: ramming a ship hurts both sides. */
 function ramPlayer(w: World, s: Ship): void {
   for (const p of w.ships) {
     if (!inside(s, p.cx, p.cy)) continue
     s.hits -= PLAYERWIDTH / 2
-    s.hitBy = p
+    markHit(s, p)
     const suben = Math.max(s.width, s.height)
     w.hitShip(p, suben >> 2)
     const x = p.cx + (w.rng.random(8) - 4)
@@ -556,10 +565,8 @@ function killShip(w: World, s: Ship): void {
   w.enemies.killed++
   const by = (s.hitBy ?? w.ships[0]) as PlayerShip
   by.stats.kills++
-  // web: a boss's money is split evenly between the players (the killer gets an odd credit)
-  const share = lib.bossflag ? Math.floor(lib.money / w.ships.length) : 0
-  for (const sh of w.ships) sh.stats.credits += share
-  by.stats.credits += lib.money - share * w.ships.length
+  // web: a boss pays all players, else every ship that damaged it
+  w.payCredits(lib.money, lib.bossflag ? w.ships : s.hurtBy, by)
   w.sfx3d("AIREXPLO", s.x + s.hlx)
   explodeShip(w, s)
   if (lib.bonus !== EMPTY) w.bonusAdd(lib.bonus as ObjType, s.x, s.y)

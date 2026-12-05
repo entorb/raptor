@@ -335,6 +335,14 @@ export class World {
     return this.shooter ?? this.cur
   }
 
+  /** web: split `money` evenly among `ships` (mission report credits); `by` gets the remainder. */
+  payCredits(money: number, ships: PlayerShip[], by: PlayerShip): void {
+    const among = ships.length ? ships : [by]
+    const share = Math.floor(money / among.length)
+    for (const sh of among) sh.stats.credits += share
+    by.stats.credits += money - share * among.length
+  }
+
   /** `cur` takes the hit (phase shield glow, weapon loss). */
   hitShip(s: PlayerShip, amt: number): number {
     this.cur = s
