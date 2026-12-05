@@ -2,9 +2,9 @@
 // already handles, so menus and flight need no gamepad code of their own.
 // 1 player (and menus): every pad plays P1: D-pad / left stick = arrows, A = Enter, B = Esc,
 // X = Space, Start = P, LB = Alt, RB = Shift.
-// Co-op: a pad plays the player whose seat it holds (`PadSeats`). A free pad sends nothing until A
-// takes the lowest free seat; in the briefing / pause menu (`edit`) LB/RB move a pad to the
-// previous / next player (swapping). Seat 2 sends the P2 keys (WASD, A = Tab, LB = Q, RB = E);
+// Co-op: a pad plays the player whose seat it holds (`PadSeats`). A free pad sends nothing. In the
+// briefing / pause menu (`edit`) the scene highlights a player (`selected`) and X on any pad takes
+// that seat (swapping with the pad there). Seat 2 sends the P2 keys (WASD, A = Tab, LB = Q, RB = E);
 // seats 3, 4 only B, X, Start (`GameInput` reads the rest via `seatButtons`). Seats last for the
 // session (pad indexes are stable while connected; identical pads have no stable id to save).
 
@@ -44,9 +44,7 @@ const PADS: Record<number, Key>[] = [
 ]
 
 const STICK = 0.5
-const BTN_A = 0
-const BTN_LB = 4
-const BTN_RB = 5
+const BTN_X = 2
 
 type Pad = Pick<Gamepad, "buttons" | "axes" | "index"> & {
   vibrationActuator?: GamepadHapticActuator | null
@@ -85,12 +83,16 @@ export class PadSeats {
   readonly seats: (number | null)[] = PADS.map(() => null)
   /** players in the running mission (1 = menus / single player: every pad plays P1) */
   players = 1
-  /** briefing / pause menu: LB/RB on a seated pad change its player */
+  /** briefing / pause menu: X on a pad takes the `selected` seat */
   edit = false
+  /** player highlighted by the scene (0-based), taken by the next X while `edit` */
+  selected = 0
   /** bumps on every seat change (the scene redraws its seat row) */
   version = 0
   /** player whose pad was disconnected (`takeLost`) */
   private lost: number | null = null
+  /** player who just got a pad (`takePing`) */
+  private pinged: number | null = null
   private readonly prev = new Map<number, Set<number>>()
   /** per pad: buttons held at a join / seat change, ignored until released */
   private readonly muted = new Map<number, Set<number>>()
@@ -118,6 +120,13 @@ export class PadSeats {
     return l
   }
 
+  /** Player whose seat an X press just took since the last call (null = none). */
+  takePing(): number | null {
+    const p = this.pinged
+    this.pinged = null
+    return p
+  }
+
   /** Keys held this frame by all pads; new presses join / move seats. */
   update(pads: readonly (Pad | null)[]): Map<string, Key> {
     const keys = new Map<string, Key>()
@@ -139,35 +148,31 @@ export class PadSeats {
     }
   }
 
-  /** Key table of a pad this frame (null = free pad); handles join and seat moves. */
+  /** Key table of a pad this frame (null = free pad); X while editing takes the selected seat. */
   private tableOf(pad: Pad, pressed: (b: number) => boolean, down: Set<number>) {
     if (this.players < 2) return PADS[0]
-    const seat = this.seatOf(pad.index)
-    if (seat < 0) {
-      if (pressed(BTN_A)) this.join(pad, down)
-      return null
-    }
-    if (this.edit && (pressed(BTN_LB) || pressed(BTN_RB)))
-      this.move(pad, seat, pressed(BTN_RB) ? 1 : -1, down)
-    return PADS[this.seatOf(pad.index)]
+    if (this.edit && pressed(BTN_X)) this.take(pad, down)
+    return PADS[this.seatOf(pad.index)] ?? null
   }
 
-  private join(pad: Pad, down: Set<number>): void {
-    const free = this.seats.findIndex((p, i) => i < this.players && p === null)
-    if (free < 0) return
-    this.unseat(pad.index)
-    this.seats[free] = pad.index
-    this.changed(pad, down)
-  }
-
-  /** Swap a pad's seat with the next / previous player's. */
-  private move(pad: Pad, seat: number, d: number, down: Set<number>): void {
-    const to = (seat + d + this.players) % this.players
+  /** The pad takes the selected seat; the pad there moves to the pad's old seat (or is freed). */
+  private take(pad: Pad, down: Set<number>): void {
+    const to = this.selected
+    if (to < 0 || to >= this.players) return
+    const old = this.seatOf(pad.index)
     const other = this.seats[to] ?? null
-    this.seats[seat] = other
+    this.unseat(pad.index)
     this.seats[to] = pad.index
-    // the displaced pad's held buttons would act for its new player
-    if (other !== null) this.muted.set(other, new Set(this.prev.get(other)))
+    if (old >= 0 && other !== null && other !== pad.index) {
+      this.seats[old] = other
+      // the displaced pad's held buttons would act for its new player
+      this.muted.set(other, new Set(this.prev.get(other)))
+    }
+    this.pinged = to
+    // next X goes to the next player still without a pad
+    const next = this.seats.slice(0, this.players).indexOf(null)
+    if (next >= 0) this.selected = next
+    // the held X is muted: no Space (it would start the mission)
     this.changed(pad, down)
   }
 
