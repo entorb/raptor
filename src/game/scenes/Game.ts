@@ -330,8 +330,8 @@ export class Game extends Scene {
     bindKeys(this, () => true, {
       up: () => this.pauseMove(-1),
       down: () => this.pauseMove(1),
-      left: () => this.pauseLeftRight(-1),
-      right: () => this.pauseLeftRight(1),
+      left: () => (this.waiting ? this.stepSeat(-1) : this.pauseLeftRight(-1)),
+      right: () => (this.waiting ? this.stepSeat(1) : this.pauseLeftRight(1)),
       confirm: () => this.pauseActivate(),
     })
     kb?.on("keydown-SPACE", () => {
@@ -891,6 +891,32 @@ export class Game extends Scene {
       if (!this.paused) this.togglePause()
     }
     if (padSeats.version !== this.seatVersion) this.refreshSeats()
+    const ping = padSeats.takePing()
+    if (ping !== null) this.flashSeat(ping)
+  }
+
+  /** Co-op: highlight the previous / next player (an X on a gamepad takes that seat). */
+  private stepSeat(d: number): void {
+    const n = this.world.ships.length
+    if (n < 2 || this.demo >= 0) return
+    padSeats.selected = (padSeats.selected + d + n) % n
+    this.refreshSeats()
+  }
+
+  /** Feedback for an X press: the player's name pulses. */
+  private flashSeat(i: number): void {
+    const t = this.seatTexts[i]
+    if (!t?.active) return
+    this.tweens.killTweensOf(t)
+    t.setColor("#ffffff")
+    this.tweens.add({
+      targets: t,
+      scale: 1.25,
+      duration: 140,
+      yoyo: true,
+      repeat: 1,
+      onComplete: () => this.refreshSeats(),
+    })
   }
 
   /** Co-op: gamepad status per player (centered on `x`) + the join hint below; [] in 1P. */
@@ -905,8 +931,14 @@ export class Game extends Scene {
           fontSize: "17px",
           color: PLAYER_COLORS[i],
         })
-        .setOrigin(0.5),
+        .setOrigin(0.5)
+        .setPadding(8, 6, 8, 6)
+        .setInteractive({ useHandCursor: true })
+        .on("pointerup", () => this.stepSeat(i - padSeats.selected)),
     )
+    // highlight the first player without a gamepad (a lost one, or the next to join)
+    const free = padSeats.seats.slice(0, n).indexOf(null)
+    padSeats.selected = Math.max(free, 0)
     const hint = this.add
       .text(x, y + 26, "", { fontFamily: UI.font, fontSize: "15px" })
       .setOrigin(0.5)
@@ -918,13 +950,21 @@ export class Game extends Scene {
   private refreshSeats(): void {
     this.seatVersion = padSeats.version
     if (this.seatHint?.active) this.seatHint.setText(tr("game.seatHint")).setColor(UI.dim)
-    for (const [i, t] of this.seatTexts.entries()) {
-      if (!t.active) continue
-      const pad = padSeats.seats[i] !== null
-      // players 1, 2 fall back to their keys, players 3, 4 need a pad
-      const free = i < 2 ? "game.seatKeys" : "game.seatJoin"
-      t.setText(tr(pad ? "game.seatPad" : free, { n: i + 1 })).setAlpha(pad || i < 2 ? 1 : 0.55)
-    }
+    for (const [i, t] of this.seatTexts.entries()) if (t.active) this.styleSeat(t, i)
+    // the hint line is a pause menu row: keep its highlight
+    if (this.paused) this.pauseHighlight()
+  }
+
+  /** One seat label: pad / keyboard / join, the selected player in gold. */
+  private styleSeat(t: GameObjects.Text, i: number): void {
+    const pad = padSeats.seats[i] !== null
+    // players 1, 2 fall back to their keys, players 3, 4 need a pad
+    const free = i < 2 ? "game.seatKeys" : "game.seatJoin"
+    const sel = i === padSeats.selected
+    t.setText(tr(pad ? "game.seatPad" : free, { n: i + 1 }))
+      .setAlpha(pad || i < 2 || sel ? 1 : 0.55)
+      .setColor(sel ? UI.gold : (PLAYER_COLORS[i] ?? UI.text))
+      .setScale(sel ? 1.1 : 1)
   }
 
   /**
@@ -1212,6 +1252,13 @@ export class Game extends Scene {
     this.pauseHighlight()
     const extras = this.pauseWeapons(160 + items.length * 46)
     const seats = this.seatRow(480, 512)
+    // LEFT/RIGHT step the volume / weapon, so the seat choice is a row of its own
+    if (seats.length && this.seatHint)
+      this.pauseItems.push({
+        t: this.seatHint,
+        fn: () => undefined,
+        adjust: (d) => this.stepSeat(d),
+      })
     const lost = this.lostPad === null ? [] : [this.lostMessage(this.lostPad)]
     this.lostPad = null
     const hint = this.add
