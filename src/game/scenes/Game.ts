@@ -1082,16 +1082,18 @@ export class Game extends Scene {
     const dist = bossDistance(this.world)
     this.radarStart = Math.max(this.radarStart, dist)
     if (dist > 0 && this.world.inv.isEquip(Obj.RADAR)) {
-      // top strip between credits and kill %, clear of the ships
-      g.fillStyle(0x05_06_0d, 0.7).fillRoundedRect(310, 36, 340, 8, 4)
-      g.fillStyle(0xff_b0_3a, 0.95).fillRoundedRect(312, 38, (336 * dist) / this.radarStart, 4, 2)
+      this.topBar(g, 0xff_b0_3a, dist / this.radarStart)
       return
     }
     if (!this.world.inv.isEquip(Obj.DETECT)) return
     const dmg = enemyBaseDamage(this.world)
-    if (dmg <= 0) return
-    g.fillStyle(0x05_06_0d, 0.7).fillRoundedRect(330, 534, 300, 18, 5)
-    g.fillStyle(0xff_40_50, 0.95).fillRoundedRect(333, 537, (294 * dmg) / 100, 12, 4)
+    if (dmg > 0) this.topBar(g, 0xff_40_50, dmg / 100)
+  }
+
+  /** Thin bar along the top edge: above the HUD text, right of the touch pause button. */
+  private topBar(g: GameObjects.Graphics, color: number, frac: number): void {
+    g.fillStyle(0x05_06_0d, 0.7).fillRoundedRect(80, 4, 800, 6, 3)
+    g.fillStyle(color, 0.95).fillRoundedRect(82, 5, 796 * frac, 4, 2)
   }
 
   private warning(): string {
