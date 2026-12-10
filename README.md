@@ -72,7 +72,6 @@ generated via [gen_audio.mjs](scripts/gen_audio.mjs)
 - `scripts/get_sonar_issues.sh` — download SonarQube findings to `tmp/sonar.json`
 - CI: [![Check Code](https://github.com/entorb/raptor/actions/workflows/check.yml/badge.svg)](https://github.com/entorb/raptor/actions/workflows/check.yml)
 - [SonarQube](https://sonarcloud.io/summary/overall?id=entorb_raptor)
-- [Mend Renovate](https://github.com/entorb/raptor/issues/2) for automated monthly update of code check tools
 - [Sentry](https://sentry.io) for error alerting
 
 ## Developer tools
