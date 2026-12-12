@@ -27,6 +27,14 @@ const host = location.hostname
 if (!import.meta.env.DEV && host !== "localhost" && host !== "127.0.0.1") {
   Sentry.init({
     dsn: "https://37a7adea86b51bc1dd537f188ceb6598@o4507139041525760.ingest.de.sentry.io/4512197581865040",
+    // No personal data: v11 defaults collect IP/user info, cookies, headers and bodies
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: { request: false, response: false },
+      httpBodies: [],
+      urlQueryParams: false,
+    },
   })
 }
 
