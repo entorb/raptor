@@ -140,9 +140,9 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   weapon name at the top center.
 - Sentry: `@sentry/browser` (not `@sentry/node`, this is a browser app), `Sentry.init` in `src/main.ts`,
   deployed prod build only (skipped in dev and on localhost, like `stats.ts`).
-- `src/game/data/stats.ts`: global mission counter shared with the other entorb.net pages
-  (`web-stats-json.php?origin=raptor`). `reportMissionStart()` on every mission launch (`Hangar.launch`, not demos, skipped in dev and on localhost);
-  a failed write is counted offline in `raptor.statsPending` (localStorage) and sent after the next successful write, like `../flashcards`; `readGlobalMissions()` feeds "Global Missions" at the bottom of the start screen.
+- `src/game/data/stats.ts`: global mission counter, identical copy of the entorb.net stats client (`/code/entorb.net-lib.md`, origin `raptor`).
+  `statsWrite("raptor")` on every mission launch (`Hangar.launch`, not demos), live site `entorb.net` only; offline writes cached in `raptor-stats-pending`,
+  sent by the next write or `statsFlush()` (`main.ts`); `statsRead("raptor")` feeds "Global Missions" at the bottom of the start screen.
 - `src/game/audio/audio.ts`: FX table (sample, DMX pitch, volume), 3D pan/volume, music (songs
   load lazily). `WAVE_SONGS[sector][wave]`: every sector has its own music theme and every wave its
   own song (`gen_audio.mjs SONGS`: `bravo*` = Bravo, saw/analog combat; `train*` = Training, own synth palette
