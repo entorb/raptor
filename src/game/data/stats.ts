@@ -1,90 +1,127 @@
-// Server-side mission counter, shared with the other entorb.net pages.
-const STATS_URL = "https://entorb.net/web-stats-json.php?origin=raptor"
+// entorb.net web-stats client, shared verbatim by all entorb.net apps (see /code/entorb.net-lib.md).
+// Origin must be whitelisted in entorb.net/html/web-stats-json.php, else the server ignores it.
+const STATS_URL = "https://entorb.net/web-stats-json.php"
+const PENDING_KEY = "raptor-stats-pending"
+const TIMEOUT_MS = 5000
 
-export function parseAccessCounts(data: unknown): number | null {
-  if (typeof data !== "object" || data === null) return null
-  const value = (data as Record<string, unknown>).accesscounts
-  return typeof value === "number" && Number.isFinite(value) ? value : null
+export interface StatsData {
+  accesscounts: number
+  accesscounts7: number
+  firstaccess: string // 2023-11-03
 }
 
-export async function readGlobalMissions(): Promise<number | null> {
+// writes only on the live site: dev server, preview, localhost E2E and mirrors must not spoil the counter
+const onProd = (): boolean => globalThis.location?.hostname === "entorb.net"
+// offline: skip fetch, so mobile OS does not prompt for wifi
+const offline = (): boolean => globalThis.navigator?.onLine === false
+const url = (origin: string, action: "read" | "write"): string =>
+  `${STATS_URL}?${new URLSearchParams({ origin, action })}`
+
+export function parseStats(data: unknown): StatsData | null {
+  if (typeof data !== "object" || data === null) return null
+  const { accesscounts, accesscounts7, firstaccess } = data as Record<string, unknown>
+  if (!(Number.isFinite(accesscounts) && Number.isFinite(accesscounts7))) return null
+  return {
+    accesscounts: accesscounts as number,
+    accesscounts7: accesscounts7 as number,
+    firstaccess: typeof firstaccess === "string" ? firstaccess : "",
+  }
+}
+
+export async function statsRead(origin: string): Promise<StatsData | null> {
+  if (offline()) return null
   try {
-    const response = await fetch(`${STATS_URL}&action=read`)
-    if (!response.ok) return null
-    return parseAccessCounts(await response.json())
+    const response = await globalThis.fetch(url(origin, "read"), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    return response.ok ? parseStats(await response.json()) : null
   } catch {
     return null
   }
 }
 
-const PENDING_KEY = "raptor.statsPending"
-
-export function parsePending(raw: string | null): number {
-  const n = Number(raw)
-  return Number.isInteger(n) && n > 0 ? n : 0
-}
-
-function loadPending(): number {
+async function send(origin: string): Promise<boolean> {
+  if (offline()) return false
   try {
-    return parsePending(localStorage.getItem(PENDING_KEY))
-  } catch {
-    return 0
-  }
-}
-
-function savePending(n: number): void {
-  try {
-    if (n > 0) localStorage.setItem(PENDING_KEY, String(n))
-    else localStorage.removeItem(PENDING_KEY)
-  } catch {
-    // storage full or unavailable: nothing to do
-  }
-}
-
-async function sendWrite(): Promise<boolean> {
-  try {
-    // `globalThis.fetch` may be missing in some environments (tests)
-    return (await globalThis.fetch?.(`${STATS_URL}&action=write`))?.ok === true
+    // keepalive: the write survives closing the page right after starting
+    const response = await globalThis.fetch(url(origin, "write"), {
+      keepalive: true,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    return response.ok
   } catch {
     return false
   }
 }
 
-/** Sends the offline writes one by one; returns how many are still pending. */
-async function drainPending(left: number): Promise<number> {
-  return left > 0 && (await sendWrite()) ? drainPending(left - 1) : left
-}
-
-// Offline writes are counted in localStorage and sent after the next successful write.
-async function writeMission(): Promise<void> {
-  if (!(await sendWrite())) {
-    savePending(loadPending() + 1)
-    return
+export function parsePending(raw: string | null): Record<string, number> {
+  try {
+    const data: unknown = JSON.parse(raw ?? "{}")
+    if (typeof data !== "object" || data === null || Array.isArray(data)) return {}
+    return Object.fromEntries(
+      Object.entries(data).filter(([, n]) => Number.isInteger(n) && (n as number) > 0),
+    ) as Record<string, number>
+  } catch {
+    return {}
   }
-  savePending(await drainPending(loadPending()))
 }
 
-export function reportMissionStart(): void {
-  // dev server and local preview must not raise the live counter
-  const host = globalThis.location?.hostname ?? ""
-  if (import.meta.env.DEV || host === "localhost" || host === "127.0.0.1") return
-  void writeMission()
+function loadPending(): Record<string, number> {
+  try {
+    return parsePending(globalThis.localStorage.getItem(PENDING_KEY))
+  } catch {
+    return {}
+  }
+}
+
+function savePending(pending: Record<string, number>): void {
+  try {
+    if (Object.keys(pending).length > 0)
+      globalThis.localStorage.setItem(PENDING_KEY, JSON.stringify(pending))
+    else globalThis.localStorage.removeItem(PENDING_KEY)
+  } catch {
+    // storage full or blocked: drop the offline writes
+  }
+}
+
+/** Sends writes cached while offline one by one, stops at the first failure. Call once at app start. */
+export async function statsFlush(): Promise<void> {
+  if (!onProd()) return
+  const pending = loadPending()
+  for (const [origin, count] of Object.entries(pending)) {
+    for (let left = count; left > 0; left--) {
+      if (!(await send(origin))) return savePending(pending)
+      if (left > 1) pending[origin] = left - 1
+      else delete pending[origin]
+    }
+  }
+  savePending(pending)
+}
+
+/** Counts one use of `origin`; offline writes are cached and sent by the next write or statsFlush. */
+export async function statsWrite(origin: string): Promise<void> {
+  if (!onProd()) return
+  if (await send(origin)) return statsFlush()
+  const pending = loadPending()
+  pending[origin] = (pending[origin] ?? 0) + 1
+  savePending(pending)
 }
 
 export function runStatsSelfCheck(): void {
   const assert = (cond: boolean, msg: string) => {
     if (!cond) throw new Error(`selfcheck: ${msg}`)
   }
-
-  assert(parseAccessCounts({ accesscounts: 7 }) === 7, "reads count")
-  assert(parseAccessCounts({ accesscounts: 0 }) === 0, "reads zero")
-  assert(parseAccessCounts({ accesscounts: "7" }) === null, "rejects string")
-  assert(parseAccessCounts({ accesscounts: Number.NaN }) === null, "rejects NaN")
-  assert(parseAccessCounts({}) === null, "rejects missing field")
-  assert(parseAccessCounts(null) === null, "rejects null")
-  assert(parseAccessCounts("nope") === null, "rejects string body")
-  assert(parsePending("3") === 3, "reads pending")
-  assert(parsePending(null) === 0, "null pending")
-  assert(parsePending("-1") === 0, "rejects negative pending")
-  assert(parsePending("x") === 0, "rejects junk pending")
+  assert(parseStats({ accesscounts: 7, accesscounts7: 2 })?.accesscounts === 7, "reads count")
+  assert(parseStats({ accesscounts: 0, accesscounts7: 0 })?.accesscounts === 0, "reads zero")
+  assert(parseStats({ accesscounts: "7", accesscounts7: 2 }) === null, "rejects string")
+  assert(parseStats({ accesscounts: Number.NaN, accesscounts7: 2 }) === null, "rejects NaN")
+  assert(parseStats({}) === null, "rejects missing field")
+  assert(parseStats(null) === null, "rejects null")
+  assert(parseStats("nope") === null, "rejects string body")
+  assert(Object.values(parsePending('{"a":3}'))[0] === 3, "reads pending")
+  assert(Object.keys(parsePending(null)).length === 0, "null pending")
+  assert(Object.keys(parsePending('{"a":-1,"b":"x","c":1.5}')).length === 0, "rejects junk pending")
+  assert(Object.keys(parsePending("[1]")).length === 0, "rejects array pending")
+  assert(Object.keys(parsePending("{")).length === 0, "rejects broken json")
 }

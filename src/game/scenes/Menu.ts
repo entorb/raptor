@@ -10,7 +10,7 @@ import {
   type PilotSave,
   pilotNameTaken,
 } from "../data/save.ts"
-import { readGlobalMissions } from "../data/stats.ts"
+import { statsRead } from "../data/stats.ts"
 import { getLang, setLang, t } from "../i18n/i18n.ts"
 import type { StringKey } from "../i18n/strings.ts"
 import { fullscreenNeedsInstall, toggleFullscreen } from "../input/fullscreen.ts"
@@ -129,8 +129,8 @@ export class Menu extends Scene {
         color: TOUCH ? UI.text : UI.dim,
       })
       .setOrigin(0.5)
-    void readGlobalMissions().then((n) => {
-      this.globalGames = n
+    void statsRead("raptor").then((s) => {
+      this.globalGames = s?.accesscounts ?? null
       if (this.stats.active && this.mode === "main") this.stats.setText(this.statsLabel())
     })
     this.info = this.add

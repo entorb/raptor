@@ -19,7 +19,7 @@ import {
 } from "../campaign.ts"
 import { ENEMY_LIB } from "../data/ep1.ts"
 import { type PilotSave, SECTORS, type Sector } from "../data/save.ts"
-import { reportMissionStart } from "../data/stats.ts"
+import { statsWrite } from "../data/stats.ts"
 import { t } from "../i18n/i18n.ts"
 import { currentPilot, pilotLoadout, saveLoadout, setPilot } from "../session.ts"
 import {
@@ -518,7 +518,7 @@ export class Hangar extends Scene {
 
   private launch(): void {
     this.save()
-    reportMissionStart()
+    void statsWrite("raptor")
     this.scene.start("Game", { wave: this.selWave, sector: this.selSector })
   }
 }

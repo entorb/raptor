@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/browser"
 import type { Game as PhaserGame } from "phaser"
+import { statsFlush } from "./game/data/stats.ts"
 import { applyDocumentLang } from "./game/i18n/i18n.ts"
 import { initGamepad } from "./game/input/gamepad.ts"
 import StartGame from "./game/main.ts"
@@ -31,6 +32,7 @@ if (!import.meta.env.DEV && host !== "localhost" && host !== "127.0.0.1") {
 
 document.addEventListener("DOMContentLoaded", () => {
   captureInstallPrompt()
+  void statsFlush()
   applyDocumentLang()
   const game = StartGame("game-container")
   fitViewport(game)
