@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { captureInstallPrompt, hasInstallPrompt, promptInstall } from "./pwa.ts"
+import { captureInstallPrompt, hasInstallPrompt, installPlatform, promptInstall } from "./pwa.ts"
 
 class FakeInstallPrompt extends Event {
   prompted = false
@@ -44,5 +44,15 @@ describe("install prompt", () => {
     const { target, event } = setup("dismissed")
     target.dispatchEvent(event)
     await expect(promptInstall()).resolves.toBe(false)
+  })
+})
+
+describe("installPlatform", () => {
+  it("maps user agents to install hints", () => {
+    expect(installPlatform("Mozilla/5.0 (Linux; Android 14; Pixel 8)", 5)).toBe("android")
+    expect(installPlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5)).toBe("ios")
+    expect(installPlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)).toBe("ios") // iPadOS
+    expect(installPlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0)).toBe("mac")
+    expect(installPlatform("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 0)).toBe("desktop")
   })
 })
