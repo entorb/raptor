@@ -18,6 +18,7 @@ import {
   applyUpdate,
   checkForUpdate,
   hasInstallPrompt,
+  installPlatform,
   isInstalled,
   promptInstall,
 } from "../pwa.ts"
@@ -388,7 +389,7 @@ export class Menu extends Scene {
   }
 
   private installItems(): MenuItem[] {
-    this.body.setText(t("menu.installHelp"))
+    this.body.setText(`${t("menu.installHelp")}\n${t(`menu.install.${installPlatform()}`)}`)
     return [{ label: `${ICON.back} ${t("back")}`, action: () => this.show("main") }]
   }
 

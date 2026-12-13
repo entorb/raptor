@@ -93,8 +93,21 @@ export const STRINGS = {
   "menu.enterName": e("Enter a name", "Namen eingeben"),
   "menu.nameTaken": e("Name already taken", "Name bereits vergeben"),
   "menu.installHelp": e(
-    'Install Raptor to play fullscreen.\nAndroid: menu (3 dots) → "Add to Home screen"\niPhone: Share icon → "Add to Home Screen"',
-    'Installiere Raptor, um im Vollbild zu spielen.\nAndroid: Menü (3 Punkte) → "Zum Startbildschirm hinzufügen"\niPhone: Teilen-Symbol → "Zum Home-Bildschirm"',
+    "Install Raptor to play fullscreen.",
+    "Installiere Raptor, um im Vollbild zu spielen.",
+  ),
+  "menu.install.android": e(
+    'Chrome menu (3 dots) → "Add to Home screen"',
+    'Chrome-Menü (3 Punkte) → "Zum Startbildschirm hinzufügen"',
+  ),
+  "menu.install.ios": e(
+    'Safari share icon → "Add to Home Screen"',
+    'Safari Teilen-Symbol → "Zum Home-Bildschirm"',
+  ),
+  "menu.install.mac": e('Safari → File → "Add to Dock"', 'Safari → Ablage → "Zum Dock hinzufügen"'),
+  "menu.install.desktop": e(
+    "Chrome or Edge → install icon in address bar",
+    "Chrome oder Edge → Installieren-Symbol in der Adressleiste",
   ),
   "menu.updateAvailable": e(
     "A new version of Raptor is available.",
