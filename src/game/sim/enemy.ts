@@ -158,8 +158,8 @@ function remove(w: World, i: number): void {
   if (e.end_waveflag && e.ships.length < 1) w.startendwave = 60
 }
 
-/** web: co-op enemy hits in 1/20 per ship count: 1P 1x, 2P 1.5x, 3P 1.75x, 4P 2x (+50/+25/+25%). */
-const COOP_HITS = [20, 20, 30, 35, 40]
+/** web: co-op enemy hits in 1/20 per ship count: 1P 1x, 2P 1.5x, 3P 1.5x, 4P 2x (+50/+50/+100%). */
+const COOP_HITS = [20, 20, 30, 30, 40]
 
 function coopHits(w: World, hits: number): number {
   return Math.trunc((hits * (COOP_HITS[w.ships.length] ?? 20)) / 20)

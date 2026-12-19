@@ -368,10 +368,10 @@ export class World {
     if (this.god) return 0
     if (this.startendwave !== EMPTY) return 0
     if (this.curplr_diff === DIFF_TRAIN && amt > 1) amt >>= 1
-    // web: co-op shields last longer (1P 1x .. 4P 2x): damage * 3/(n+2), remainder kept so small hits still count
+    // web: co-op shields last longer (1P 1x .. 4P 2.5x): damage * 2/(n+1), remainder kept so small hits still count
     if (this.ships.length > 1) {
-      const div = this.ships.length + 2
-      this.dmgRest += amt * 3
+      const div = this.ships.length + 1
+      this.dmgRest += amt * 2
       amt = Math.trunc(this.dmgRest / div)
       this.dmgRest %= div
     }

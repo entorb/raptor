@@ -285,7 +285,7 @@ describe("co-op (web)", () => {
     expect(w.nearestShip(319, 160)).toBe(a)
     const before = inv.getAmt(Obj.ENERGY)
     w.hitShip(b as NonNullable<typeof b>, 5)
-    expect(inv.getAmt(Obj.ENERGY)).toBe(before - 3) // 2P: damage * 3/4
+    expect(inv.getAmt(Obj.ENERGY)).toBe(before - 3) // 2P: damage * 2/3
     expect(w.cur).toBe(b)
   })
 
@@ -354,7 +354,7 @@ describe("co-op (web)", () => {
       expect(x - (xs[i] ?? 0)).toBeGreaterThanOrEqual(PLAYERWIDTH)
   })
 
-  it("scales co-op shield damage by 3/(n+2), small hits add up", () => {
+  it("scales co-op shield damage by 2/(n+1), small hits add up", () => {
     const loss = (players: number, hits: number[]) => {
       const plr = { score: 0, sweapon: -1 }
       const inv = new Inventory(plr)
@@ -365,11 +365,13 @@ describe("co-op (web)", () => {
       return before - w.shield
     }
     expect(loss(1, [16])).toBe(16)
-    expect(loss(4, [16])).toBe(8)
-    expect(loss(4, [1, 1, 1, 1, 1, 1, 1, 1])).toBe(4)
+    expect(loss(2, [16])).toBe(10)
+    expect(loss(3, [16])).toBe(8)
+    expect(loss(4, [16])).toBe(6)
+    expect(loss(4, [1, 1, 1, 1, 1, 1, 1, 1])).toBe(3)
   })
 
-  it("gives enemies +50/+25/+25% hits per extra player", () => {
+  it("gives enemies +50% hits in 2P/3P, double in 4P", () => {
     const run = (players: number) => {
       const plr = { score: 0, sweapon: -1 }
       const inv = new Inventory(plr)
@@ -384,6 +386,7 @@ describe("co-op (web)", () => {
     expect(hits1).toBe(lib1)
     expect(lib1).toBeGreaterThan(0)
     expect(run(2).hits).toBe(Math.trunc((lib1 * 30) / 20))
+    expect(run(3).hits).toBe(Math.trunc((lib1 * 30) / 20))
     expect(run(4).hits).toBe(Math.trunc((lib1 * 40) / 20))
   })
 })
