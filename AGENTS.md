@@ -122,7 +122,7 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   own fire cooldown (`PlayerShip.shotLib`), `Shot.owner` / `AnimObj.ship` for followers; enemy
   aim and kamikaze chase target `nearestShip`; hits/pickups test every ship; no ship-vs-ship
   collision; start and fly-off in own lanes 80 px apart (`world.ts laneDx`; start left to right P2, P1, P3, P4;
-  `flyLanes` keeps the ships' x order); enemies get more hits (`enemy.ts COOP_HITS`: 2P 1.5x, 3P 1.75x, 4P 2x); the shared shield takes damage * 3/(n+2) (`world.ts subEnergy`, remainder carried in `dmgRest`: 2P 1.33x .. 4P 2x effective shield, incl. pickups and phase shields). With one ship every loop is a single
+  `flyLanes` keeps the ships' x order); enemies get more hits (`enemy.ts COOP_HITS`: 2P/3P 1.5x, 4P 2x); the shared shield takes damage * 2/(n+1) (`world.ts subEnergy`, remainder carried in `dmgRest`: 2P 1.5x .. 4P 2.5x effective shield, incl. pickups and phase shields). With one ship every loop is a single
   iteration: 1P RNG order stays DOS-exact (`demo.test.ts`). Keys (`GameInput.readCoop`): P1 arrows,
   Shift/Alt, Enter, 1..0,-; P2 WASD, E/Q, Tab; Space = auto-fire for all; gamepad n = player n.
   Art: `player2..4` textures (`ships.ts PLAYER2_PAL` amber, `PLAYER3_PAL` green, `PLAYER4_PAL` pink;

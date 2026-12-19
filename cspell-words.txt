@@ -3,12 +3,14 @@ abgebrochen
 abgefeuert
 abgeschlossen
 abgeworfen
+ablage
 abschüsse
 accesscounts
 actf
 addx
 addy
 adir
+adressleiste
 adsr
 airboom
 airexplo
@@ -133,6 +135,7 @@ feuerst
 fgame
 filecomplete
 fintrain
+firstaccess
 flatsg
 fliegen
 flighttype
