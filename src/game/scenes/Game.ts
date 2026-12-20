@@ -546,12 +546,13 @@ export class Game extends Scene {
   }
 
   private slotToPalette(slot: SpecialSlot): number {
-    const pal: { accent: string } = {
-      "sweapon": PLAYER_PAL,
-      "sweapon2": PLAYER2_PAL,
-      "sweapon3": PLAYER3_PAL,
-      "sweapon4": PLAYER4_PAL,
-    }[slot] ?? PLAYER_PAL
+    const pal: { accent: string } =
+      {
+        sweapon: PLAYER_PAL,
+        sweapon2: PLAYER2_PAL,
+        sweapon3: PLAYER3_PAL,
+        sweapon4: PLAYER4_PAL,
+      }[slot] ?? PLAYER_PAL
     return parseInt(pal.accent.slice(1), 16)
   }
 
@@ -1532,17 +1533,17 @@ export class Game extends Scene {
     const share = (n: number, of: number) => (of ? Math.floor((n * 100) / of) : null)
     const rows: ReportRow[] = [
       pctRow(
+        tr("game.repDamage"),
+        ss.map((st) => Math.round((st.damage * 100) / MAX_SHIELD)),
+        true,
+      ),
+      pctRow(
         tr("game.repEnemies"),
         ss.map((st) => share(st.kills, w.enemies.seen)),
       ),
       pctRow(
         tr("game.repBuildings"),
         ss.map((st) => share(st.buildings, w.tiles.structs)),
-      ),
-      pctRow(
-        tr("game.repDamage"),
-        ss.map((st) => Math.round((st.damage * 100) / MAX_SHIELD)),
-        true,
       ),
     ]
     if (ss.length > 1) {
@@ -1551,7 +1552,7 @@ export class Game extends Scene {
       const shares = ss.map((st) => (total ? Math.floor((st.credits * payout) / total) : 0))
       shares[0] = payout - shares.slice(1).reduce((a, b) => a + b, 0)
       // plain numbers: "CR" would run into the medal
-      rows.unshift({ label: tr("game.repCredits"), vals: shares.map(String), nums: shares })
+      rows.push({ label: tr("game.repCredits"), vals: shares.map(String), nums: shares })
     }
     return rows
   }
