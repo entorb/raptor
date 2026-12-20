@@ -175,7 +175,7 @@ Template/sister project: `../last-eichhof` (same structure and tooling).
   player (`REPORT_COLS`; 3+ players: short "P<n>" headers) with a header in the engine glow color + credits earned each, scaled to the payout) from
   `PlayerShip.stats` (kills/buildings credited to the last hitter: `Ship.hitBy`, `Tiles.hitBy`; their money split evenly over every ship that damaged them: `Ship.hurtBy`/`Tiles.hurtBy` via `markHit`/`Tiles.mark`, `World.payCredits`, last hitter takes the remainder; chain explosions inherit the source spot's damagers;
   `World.hitter` = `shooter` during SHOTS_Think, else `cur`; boss money is split evenly over all players) and the
-  level's top 10 with this run in gold; a death shows the same panel (red title, half payout); Continue (tap, Enter/Space keyup) goes to the Hangar main screen. A completed wave refills the shield to at least 50% (`Game.end`); 100% enemy kills pay a +10% credit bonus (`Game.end`, shown on the results panel). Death and abort reload the
+  level's top 10 with this run in gold; a death shows the same panel (red title, half payout); Continue (tap, Enter/Space keyup) goes to the Hangar main screen. A completed wave refills the shield to at least 50% (`Game.end`); 100% enemy kills pay a +25% credit bonus (`Game.end`, shown on the results panel). Death and abort reload the
   last save (`reloadPilot`): weapons lost in flight come back. The HUD shows credits earned this run.
   The Hangar back icon is only shown on the shop and launch screens (hangar has an Exit row).
 - Training sector look (`Game.create` `sim`): a holographic simulator instead of a real fight.

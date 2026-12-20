@@ -1,5 +1,8 @@
 # Raptor: Call of the Void
 
+[![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=entorb_raptor&metric=ncloc)](https://sonarcloud.io/summary/overall?id=entorb_raptor)
+[![Security issues](https://sonarcloud.io/api/project_badges/measure?project=entorb_raptor&metric=software_quality_security_issues)](https://sonarcloud.io/summary/overall?id=entorb_raptor)
+
 A web remake of the 1994 MS-DOS vertical shooter [Raptor: Call of the Shadows](https://en.wikipedia.org/wiki/Raptor:_Call_of_the_Shadows) (Cygnus Studios / Apogee / Scott Host). Moved theme to space and redrawn with modern procedural art and sound. Logic, weapons, enemy formations, and flight paths are ported 1:1 from the released [DOS source code](https://github.com/skynettx/raptor).
 
 - Play at [entorb.net/raptor/](https://entorb.net/raptor/)
@@ -31,7 +34,8 @@ If you like the game, please spread the word, see [promo/](promo/README.md) for 
 - No selling of basic weapon
 - After mission accomplished: shield refilled to 50%
 - Death and abort mission earn 50% of credits
-- Mission accomplished with 100% enemy kills: +10% credits bonus
+- Critical low shield does not loose weapons
+- Mission accomplished with 100% enemy kills: +25% credits bonus
 - Co-op mode for up to 4 players (desktop): shared credits, shop and shield; enemies get more hit points (2P +50%, 3P +75%, 4P +100%), the shield lasts longer (2P +33% .. 4P +100%)
 - 3rd sector "The Hive", inspired by Ender's Game
 
