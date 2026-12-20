@@ -1480,10 +1480,10 @@ export class Game extends Scene {
     // web change: a completed wave refills the shield to at least 50%
     if (result === "complete") refillShield(this.lo.inv)
     const pct = this.world.destroyedPct
-    // web change: a completed wave with every enemy destroyed pays +10% of the credits earned
+    // web change: a completed wave with every enemy destroyed pays +25% of the credits earned
     const bonus =
       result === "complete" && pct.enemies === 100
-        ? Math.floor((this.lo.plr.score - this.startScore) / 10)
+        ? Math.floor((this.lo.plr.score - this.startScore) * 0.25)
         : 0
     this.lo.plr.score += bonus
     const earned = this.lo.plr.score - this.startScore
