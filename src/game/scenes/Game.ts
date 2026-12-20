@@ -1097,7 +1097,6 @@ export class Game extends Scene {
   }
 
   private warning(): string {
-    if (this.world.weaponLost) return tr("game.weaponLost")
     return this.world.lowShield ? tr("game.shieldLow") : ""
   }
 

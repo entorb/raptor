@@ -212,9 +212,7 @@ export class World {
   private think_cnt = 0
   /** web: shield recharge ticks (HUD plays a sound when a bar segment lights up) */
   recharges = 0
-  private g_oldshield = EMPTY
   private blinkflag = true
-  private damage = EMPTY
 
   /** per-frame outputs for the view (cleared at the start of each step) */
   sfxEvents: SfxEvent[] = []
@@ -223,9 +221,8 @@ export class World {
   pickups: { type: ObjType; x: number; y: number }[] = []
   /** FX_BOSS1 loops while a boss (song != -1) was spawned */
   bossLoop = false
-  /** low shield warning blink (SHLDLOW_PIC) and weapon-lost blink (WEPDEST_PIC) */
+  /** low shield warning blink (SHLDLOW_PIC) */
   lowShield = false
-  weaponLost = false
   frame = 0
   private nextId = 1
 
@@ -252,9 +249,6 @@ export class World {
     inv.plr = player
     for (const s of this.ships.slice(1))
       if ((player[s.slot] ?? EMPTY) === EMPTY) inv.getNext(1, s.slot)
-    inv.onAdd = () => {
-      this.g_oldshield = EMPTY
-    }
     if (!map) throw new Error(`no map for wave ${wave}`)
     this.easyBoss = map.easyBoss ?? false
     // Do_Game: srand(1024 * game_wave[cur_game])
@@ -591,17 +585,14 @@ export class World {
     return this.fadeflag ? (SHAKES[this.fadecnt] ?? 0) : 0
   }
 
-  /** Logic of RAP_DisplayStats: death explosion, fly-off at wave end, low shield losses. */
+  /** Logic of RAP_DisplayStats: death explosion, fly-off at wave end, low shield warning. */
   private displayStats(): void {
-    const sup = this.inv.getAmt(Obj.SUPER_SHIELD)
     const shield = this.inv.getAmt(Obj.ENERGY)
 
     if (shield <= 0 && !this.god) this.playerDeath()
     if (this.startendwave !== EMPTY && shield > 0) this.flyOff()
     this.lowShield = false
-    if (shield <= SHIELD_LOW && !this.god) this.lowShieldWarning(shield, sup)
-    this.weaponLost = this.lowShield && this.damage > 0
-    this.g_oldshield = shield
+    if (shield <= SHIELD_LOW && !this.god) this.lowShieldWarning()
   }
 
   /** RAP_DisplayStats: explosions while the player ship dies (2P: both ships, shared shield). */
@@ -665,16 +656,9 @@ export class World {
       s.exitX = 160 + laneDx(rank, n)
   }
 
-  /** RAP_DisplayStats: blinking warning, weapon loss on shield hits. */
-  private lowShieldWarning(shield: number, sup: number): void {
-    if (this.gl_cnt % 8 === 0) {
-      this.blinkflag = !this.blinkflag
-      if (this.blinkflag && this.damage) this.damage--
-    }
-    if (shield < this.g_oldshield && sup < 1 && this.inv.loseObj(this.cur.slot)) {
-      this.sfx("CRASH")
-      this.damage = 2
-    }
+  /** RAP_DisplayStats: blinking low-shield warning (web: weapons are no longer lost at low energy). */
+  private lowShieldWarning(): void {
+    if (this.gl_cnt % 8 === 0) this.blinkflag = !this.blinkflag
     if (this.blinkflag) {
       this.lowShield = true
       if (this.startendwave === EMPTY) this.sfx("WARNING")
