@@ -389,7 +389,8 @@ export class Menu extends Scene {
   }
 
   private installItems(): MenuItem[] {
-    this.body.setText(`${t("menu.installHelp")}\n${t(`menu.install.${installPlatform()}`)}`)
+    const key = `menu.install.${installPlatform()}` as StringKey
+    this.body.setText(`${t("menu.installHelp")}\n${t(key)}`)
     return [{ label: `${ICON.back} ${t("back")}`, action: () => this.show("main") }]
   }
 

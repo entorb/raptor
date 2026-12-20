@@ -553,7 +553,7 @@ export class Game extends Scene {
         sweapon3: PLAYER3_PAL,
         sweapon4: PLAYER4_PAL,
       }[slot] ?? PLAYER_PAL
-    return parseInt(pal.accent.slice(1), 16)
+    return Number.parseInt(pal.accent.slice(1), 16)
   }
 
   private trackShots(w: World): void {
