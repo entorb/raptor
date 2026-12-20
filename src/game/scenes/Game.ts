@@ -2,6 +2,7 @@
 // interpolating positions between sim frames.
 import { type GameObjects, Scene, TintModes } from "phaser"
 import { HUD_BAR } from "../art/fx.ts"
+import { PLAYER_PAL, PLAYER2_PAL, PLAYER3_PAL, PLAYER4_PAL } from "../art/ships.ts"
 import { buildNestTextures, buildTrainingTextures } from "../art/textures.ts"
 import { getAudio, WAVE_SONGS } from "../audio/audio.ts"
 import {
@@ -42,7 +43,7 @@ import {
 } from "../sim/consts.ts"
 import { bossDistance, enemyBaseDamage, type Ship } from "../sim/enemy.ts"
 import { ES_LASER } from "../sim/eshot.ts"
-import { Inventory, OBJ_LIB } from "../sim/objects.ts"
+import { Inventory, OBJ_LIB, type SpecialSlot } from "../sim/objects.ts"
 import { type DemoFrame, type PlayerShip, World } from "../sim/world.ts"
 import { bindKeys, changeVolume, glowText, pctLabel, UI } from "../ui/textMenu.ts"
 import type { HangarData } from "./Hangar.ts"
@@ -544,6 +545,16 @@ export class Game extends Scene {
     this.trackBonuses(w)
   }
 
+  private slotToPalette(slot: SpecialSlot): number {
+    const pal: { accent: string } = {
+      "sweapon": PLAYER_PAL,
+      "sweapon2": PLAYER2_PAL,
+      "sweapon3": PLAYER3_PAL,
+      "sweapon4": PLAYER4_PAL,
+    }[slot] ?? PLAYER_PAL
+    return parseInt(pal.accent.slice(1), 16)
+  }
+
   private trackShots(w: World): void {
     for (const s of w.shots) {
       if (s.lib.beam === "beam" || s.lib.beam === "line") continue
@@ -555,6 +566,9 @@ export class Game extends Scene {
         s.y + s.lib.hly,
         D.shots,
       )
+      if (s.owner) {
+        t.obj.setTint(this.slotToPalette(s.owner.slot))
+      }
       if (s.lib.type === Obj.MEGA_BOMB) t.obj.setScale(1.8 + 0.2 * Math.sin(w.frame * 0.6))
     }
     for (const e of w.eshots) {
