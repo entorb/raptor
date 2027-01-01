@@ -1,14 +1,22 @@
 ---
 minimumReleaseAge: 10080  # 7 days (in minutes)
+
 allowBuilds:
   esbuild: true
   ffmpeg-static: true
+
 auditConfig:
   # TODO: remove after 07.11.26
   ignoreGhsas:
     - GHSA-gcqx-w48m-w2h4  # deepmerge via workbox-build (build-time only), no patch exists
+
 overrides:
-  glob@>=9.0.0 <=14.0.1: ^14.0.2
-  minimatch@<11.0.1: ^11.0.1
+  '@isaacs/nonrecursive-glob-match@>=1.0.1 <=1.1.10': ^1.1.11
+  glob@<15.0.14: ^15.0.14
+  minimatch@<11.0.25: ^11.0.25
+
 minimumReleaseAgeExclude:
-  - minimatch@11.0.10
+  # TODO remove after 08.01.2027
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
+  - glob@15.0.14
+  - minimatch@11.0.10 || 11.0.25 || 11.0.26
